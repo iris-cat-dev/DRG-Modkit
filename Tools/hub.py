@@ -78,7 +78,11 @@ def _signature(doc, fn, name):
         raise ValueError(name + ' 不是带输出的可调用蓝图接口函数')
     result = []
     for prop in fn['LoadedProperties']:
-        if set(prop['PropertyFlags'].split(', ')) != {'CPF_Parm', 'CPF_OutParm'}:
+        # Concrete implementations also serialize their temporary registers here.
+        property_flags = set(prop['PropertyFlags'].split(', '))
+        if 'CPF_Parm' not in property_flags:
+            continue
+        if property_flags != {'CPF_Parm', 'CPF_OutParm'}:
             raise ValueError('{}.{} 应为纯输出，实际标记：{}'.format(name, prop['Name'], prop['PropertyFlags']))
         kind = prop['SerializedType']
         if kind == 'ArrayProperty':

@@ -8,7 +8,7 @@ from pack import verify
 
 
 def template_files():
-    for name in ('README.md', 'AGENTS.md', 'CLAUDE.md', '.gitignore', 'FSD.uproject',
+    for name in ('README.md', 'AGENTS.md', 'CLAUDE.md', 'LICENSE', '.gitignore', 'FSD.uproject',
                  'BlueprintNativeCalls.csv', 'modkit.cmd', 'Start.cmd', 'Content/.gitkeep',
                  'Mods/HelloMiner.json', 'dist/HelloMiner.pak', 'dist/HelloMiner.manifest.json',
                  'Mods/HubMiner.json', 'dist/HubMiner.pak', 'dist/HubMiner.manifest.json',

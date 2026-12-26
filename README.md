@@ -61,7 +61,7 @@
 | 给原版引用生成 SDK 虚拟声明 | 自动推导：`virtual /Game/WeaponsNTools/AssaultRifle/WPN_AssaultRifle`；无游戏练习：`virtual Examples/Virtual.json`，`virtual Examples/Virtual.json --verify`；[类型和边界](docs/虚拟资产.md) |
 | 自己写逻辑、生成蓝图 | `generate HelloMiner`，`compile`，`run 自有命令名 -nullrhi`；[Flow 与 Commandlet](docs/蓝图生成.md) |
 | 手改资产、检查依赖与发行包 | `refs HelloMiner`，`pack HelloMiner`，`verify HelloMiner`；[清单与排错](docs/打包.md) |
-| 社区 Mod Hub 设置页、宿主与接口版本 | `skills drg-modhub`、`build HubMiner`、`hub-check --pak "本地整合包路径"`；[Mod Hub 手册](docs/ModHub.md) |
+| 社区 Mod Hub 设置页、宿主与接口版本 | `skills drg-modhub`、`build HubMiner`、`hub-preview HubMiner`、`hub-check --pak "本地整合包路径"`；[Mod Hub 手册](docs/ModHub.md) |
 | 用 MintCat 搜索、下载、导出 Mod，封装单个 PAK 或整合多个 Mod | `skills drg-mintcat`；[MintCat CLI 分步操作与 PowerShell 示例](docs/MintCat-CLI.md) |
 | 武器、怪物、地图、技能联机、HUD、音效、多语言 | [按目标选实战路线](docs/实战/index.md)。这些是接入方法和踩坑记录，不是一键生成完整玩法 |
 | 自动回归、验证晚到控制器与防误发 | `test`；[自动化测试和证据边界](docs/自动化测试.md) |

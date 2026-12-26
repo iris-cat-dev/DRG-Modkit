@@ -12,6 +12,8 @@
 ./modkit.cmd verify HubMiner
 ```
 
+有可用 GPU 时，`./modkit.cmd hub-preview HubMiner` 可在构建后单独渲染设置页，输出 `Saved/Modkit/HubMiner/HubPreview.png`。这是 UE 的 600 × 440 控件预览，不是游戏截图，不含宿主、真实分辨率或其他 Mod。常规 `build` 和 `test` 仍使用无窗口验证，不需要执行此步。
+
 2. 在独立测试配置里只启用 HubMiner，先停用 HelloMiner（同为进站问候）。集成并重启，在空间站应有 4 秒默认问候。再从 [mod.io DRG](https://mod.io/g/drg) 搜 **Mod Hub**，核对作者和游戏，单独启用宿主，重新集成、重启。使用 [MintCat CLI](MintCat-CLI.md) 时先确认来源已授权；只下载不等于安装。用 H 或玩家改过的 Hub 键打开，找到「矿工问候 → 问候设置」。示例默认只在空间站，进洞没有该页。
 3. 修改开关、不透明度（25–100%）、琥珀/薄荷/珊瑚色或重播键，按「应用并保存」。未绑定时不会触发快捷键。只选单键，避开 H、聊天和游戏操作键；不修改全局输入映射。这里用本页的 `InputKeySelector`，不向 Hub 的全局键位页注册。恢复默认会立即写回。本页控制本机问候，不是联机权威配置。
 

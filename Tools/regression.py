@@ -87,7 +87,6 @@ def regression():
                                      'exit': result.returncode, 'output': result.stdout})
             require(result.returncode == (1 if reject else 0) and 'Traceback' not in result.stdout,
                     '{}\n{}'.format(args, result.stdout))
-            return result.stdout
 
         try:
             run('doctor')
