@@ -7,7 +7,7 @@ description: 新敌人、Boss、敌人技能、受击体、冻结弱点、自然
 
 新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。用 `drg-wiki` 和出现地点、外形、攻击动作区分虫子外号对应的种类及变体。
 
-读 `docs/实战/怪物.md`。用 `./modkit.cmd sdk EnemyDescriptor` 和 `./modkit.cmd sdk SpawnEnemy` 查声明。确认可用骨架、动作、当版原生敌人父类、目标生态和授权范围。没有模型时只验证玩法，别把代理外观当成迁移完成。
+读[怪物实战](../../../docs/tutorials/怪物.md)，用 `./modkit.cmd sdk EnemyDescriptor` 和 `./modkit.cmd sdk SpawnEnemy` 查声明。确认可用骨架、动作、当版原生敌人父类、目标生态和授权范围。没有模型时只验证玩法，别把代理外观当成迁移完成。
 
 1. 每个变体有独立 `ED → EnemyID / EnemyClass → ENE_*_C`，共骨架不共 ID。一个原生 Pawn 负责寻路、仇恨、生命、击杀；用 SCS 组件或附属 Actor 接表现，不截断父类初始化。按子类 CDO 检查生命、移速和难度缩放，不能 Tick 强制补血。
 2. 单独生成新旧两只对照，先测能点名、出生、追击、死亡、回收，再改自然生成池。隐藏母体不等于停用命中；只调整相关射线通道。子类上建各端同名查询体，按可见骨骼校准，检查单位、材质和命中组件。冻结时去掉弱点，解冻恢复各部位。

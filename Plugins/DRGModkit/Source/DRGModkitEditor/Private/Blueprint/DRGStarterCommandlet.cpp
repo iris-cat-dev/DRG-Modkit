@@ -1,6 +1,6 @@
 #include "DRGStarterCommandlet.h"
-#include "DRGGraph.h"
-#include "DRGHub.h"
+#include "Common/DRGGraph.h"
+#include "ModHub/DRGHub.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintGeneratedClass.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"

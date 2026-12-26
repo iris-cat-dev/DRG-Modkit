@@ -7,7 +7,7 @@ description: 给 DRG 新增职业装备、替换持枪外观、改装层、超�
 
 新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。俗称用 `drg-wiki` 列候选，区分职业、主副手、武器本体和某个超频，不凭「喷子」直接选枪。
 
-读 `docs/实战/武器.md`，查 `./modkit.cmd sdk InventoryList`、`./modkit.cmd sdk OverclockBank` 和所选母枪声明。只有按键技能改走 `drg-net`，不要占用职业清单。
+读[武器实战](../../../docs/tutorials/武器.md)，查 `./modkit.cmd sdk InventoryList`、`./modkit.cmd sdk OverclockBank` 和所选母枪声明。只有按键技能改走 `drg-net`，不要占用职业清单。
 
 1. 锁定零售版本、职业、槽位、母枪、是否沿用旧身份。列 `ID → WPN_*_C → ItemID` 双向关系、`ITM`、图标与预览。新增分配稳定 GUID，更新不得换 GUID。核对父类 CDO 与骨架、挂点、动画接口；原生父类和骨架不发布。
 2. 在当版原职业清单副本末尾追加，逐项对照原槽和解锁；同职业多枪合成一份覆盖。空间站与直连进洞都要登记 `ItemData`。有槽没图查映射，拿不到查软类路径、父类及 ID，重启丢失查 GUID。

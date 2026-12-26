@@ -2,9 +2,9 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from engine import DIST, ROOT, WORK, read_json
-from mod import Mod, sha256
-from pack import verify
+from core.engine import DIST, REPAK, ROOT, TOOLS, UAS, WORK, read_json
+from core.mod import Mod, sha256
+from packaging.pack import verify
 
 
 def template_files():
@@ -12,11 +12,15 @@ def template_files():
                  'BlueprintNativeCalls.csv', 'modkit.cmd', 'Start.cmd', 'Content/.gitkeep',
                  'Mods/HelloMiner.json', 'dist/HelloMiner.pak', 'dist/HelloMiner.manifest.json',
                  'Mods/HubMiner.json', 'dist/HubMiner.pak', 'dist/HubMiner.manifest.json',
-                 'Examples/Virtual.json', 'Tools/UAssetStudio.Cli.exe',
-                 'Tools/repak/repak.exe', 'Tools/repak/LICENSE-MIT'):
+                 'Examples/Virtual.json'):
         yield ROOT / name
     yield from (ROOT / 'Config').glob('Default*.ini')
-    yield from (ROOT / 'Tools').glob('*.py')
+    yield REPAK
+    yield REPAK.with_name('LICENSE-MIT')
+    yield UAS
+    yield TOOLS / 'modkit.py'
+    for package in ('core', 'commands', 'analysis', 'packaging', 'tests'):
+        yield from (TOOLS / package).rglob('*.py')
     for folder in ('docs', '.agents/skills', '.claude/skills'):
         yield from (ROOT / folder).rglob('*.md')
     plugins = list((ROOT / 'Plugins').rglob('*.uplugin'))

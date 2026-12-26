@@ -7,7 +7,7 @@ description: 定位本地 DRG 游戏资产、分析 PAK、uasset、蓝图父类�
 
 新委托先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认分析对象、想查的问题和输出。俗称用 `drg-wiki` 查候选，不能凭译名选包。
 
-读 `docs/资产分析.md`。区分零售包、集成包、自己的发布包和编辑器资产。只分析有权访问的本机材料；不改游戏文件，不要把原版导出物发给玩家。
+先读[资产分析](../../../docs/reference/资产分析.md)，编辑器工程则看[编辑器分析](../../../docs/reference/编辑器分析.md)。区分零售包、集成包、自己的发布包和编辑器资产。只分析有权访问的本机材料；不改游戏文件，不要把原版导出物发给玩家。
 
 1. `./modkit.cmd catalog AssaultRifle/WPN_AssaultRifle` 查包名。省略 `--pak` 时查本机零售包，分析 Mod 务必显式传该 PAK 路径。记录来源版本、完整包名和文件指纹，不能只匹配短名。
 2. `./modkit.cmd analyze /Game/WeaponsNTools/AssaultRifle/WPN_AssaultRifle --kms`。先看输出目录 `summary.json` 的 exports、parent、functions.calls、decoded 和 dependencies，再按需要看 `asset.json`、`blueprint.kms`。散文件需同名伴随数据。KMS 是解释结果，不能由导入表猜执行顺序。

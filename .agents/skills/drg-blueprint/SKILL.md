@@ -7,7 +7,7 @@ description: 用 UE4 编辑器 C++、Commandlet、K2 Flow 生成 DRG 蓝图，�
 
 新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。问玩家动作、可见结果和不应触发的情况，别让用户猜技术接口。
 
-先读 `docs/蓝图生成.md`，再读 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/` 的 `DRGGraph.h` 和 `DRGStarterCommandlet.cpp`。只查需要的接口，不读完整 SDK。
+先读[蓝图生成手册](../../../docs/guides/蓝图生成.md)，再读 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/` 下的 `Common/DRGGraph.h` 和 `Blueprint/DRGStarterCommandlet.cpp`。只查需要的接口，不读完整 SDK。
 
 1. `./modkit.cmd sdk GetLocalCameraLocation`，换成目标符号。回头核实 `Source/FSD/Public` 或 `Source/FSDEngine/Public` 中的参数、返回值、Blueprint 标记、委托和父类。`/Script/FSD.X` 是类，`/Game/A/B.B` 是对象，`/Game/A/B.B_C` 是生成类。不要给 `Private` 的空桩补逻辑企图改变玩家游戏。
 2. 手工：在 UE 中打开已有资产前将该清单切换为 `manual`，显式写出 `assets`，删除 `entry` 和 `message`，如需确认依赖设置 `imports`。程序化：为自己的 ID 创建独立 Commandlet，保留示例；在隔离副本或仅含所需输入的空包根生成。不得删除手改文件来通过 `CanCreatePackage`。

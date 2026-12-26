@@ -3,15 +3,14 @@ import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import tempfile
 
-from engine import CONTENT, DIST, REPAK, ROOT, commandlet, read_json
-from mod import json_text, sha256
+from analysis.assets import studio
+from analysis.hub import check_implementation
+from core.engine import CONTENT, DIST, ROOT, commandlet, read_json
+from core.mod import json_text, sha256
+from core.pak import MOUNT, OPTIONAL, REQUIRED, repak
 
-MOUNT = 'FSD/Content/'
-REQUIRED = ('.uasset', '.uexp')
-OPTIONAL = ('.ubulk', '.m.ubulk', '.uptnl')
 FORBIDDEN = ('/Script/DRGModkitEditor', '/Script/FSDSDKEditor', '/Script/Terracotta', '/Script/UnrealEd')
 
 
@@ -40,7 +39,6 @@ def cook(mod, base):
 
 def check_hub_imports(mod, package, path):
     # Inspect the cooked import table, not path literals used to load the optional bridge.
-    from assets import studio
     raw = path.with_suffix('.json')
     studio('json', path, '--out', raw)
     doc = read_json(raw)
@@ -49,7 +47,6 @@ def check_hub_imports(mod, package, path):
     required = set(mod.imports.get(package, []))
     allowed = required
     if package.endswith(('/BP_HubBridge', '/WBP_HubSettings')):
-        from hub import check_implementation
         check_implementation(doc, package)
         allowed = required.union(mod.owned)
     if not required <= actual <= allowed:
@@ -109,14 +106,6 @@ def stage_files(mod, cooked, stage):
                 shutil.copyfile(source, target)
             hashes[name] = sha256(target)
     return hashes
-
-
-def repak(action, *args):
-    result = subprocess.run([str(REPAK), action, *map(str, args)], cwd=str(ROOT), stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, encoding='utf-8', errors='replace')
-    if result.returncode:
-        raise RuntimeError('repak {}: {}'.format(action, result.stderr.strip() or result.stdout.strip()))
-    return result.stdout.splitlines()
 
 
 def verify_content(mod, pak, hashes):

@@ -7,7 +7,7 @@ description: 分析 DRG 粒子、Cascade、Niagara、贴花、弹道拖尾、预
 
 新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。用颜色、位置、出现时机或截图辨认效果；问清只改表现还是连伤害判定也改。
 
-先读 `docs/资产分析.md`。确认对象是 `ParticleSystem`、`NiagaraSystem`、材质驱动的贴花还是 UMG；不能在 `UParticleSystem` 字段填 Niagara 路径。
+先读[资产分析](../../../docs/reference/资产分析.md)。确认对象是 `ParticleSystem`、`NiagaraSystem`、材质驱动的贴花还是 UMG；不能在 `UParticleSystem` 字段填 Niagara 路径。
 
 1. 游戏样本 `./modkit.cmd analyze /Game/Art/Enemies/Barnacle/P_Barnacle_Slobber1`。从 `effects` 的系统→Emitter→LOD→Required/Spawn/TypeData/Modules 追到材质、分布和 GPU 类型。另查模块引用的材质及贴图。对 Niagara 只记录实际解析出的发射器和参数，不能从运行时缓存臆造源图。
 2. 编辑器用 `inspect` 看发射器和模块、`refs` 看引用；结合触发蓝图确认 Socket、局部/世界坐标、持续、循环、自动销毁与复用方式。迁入授权自制特效时连父材质、网格、曲线、子发射器一起迁，修重定向后重开复查。

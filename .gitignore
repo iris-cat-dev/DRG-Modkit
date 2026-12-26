@@ -26,8 +26,8 @@
 *.exe
 !/Binaries/Win64/UE4Editor-*.dll
 !/Plugins/**/Binaries/Win64/UE4Editor-*.dll
-!/Tools/repak/repak.exe
-!/Tools/UAssetStudio.Cli.exe
+!/Tools/bin/repak/repak.exe
+!/Tools/bin/UAssetStudio/UAssetStudio.Cli.exe
 .env
 .env.*
 __pycache__/

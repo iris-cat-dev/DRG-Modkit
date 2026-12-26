@@ -1,0 +1,53 @@
+# DRG Modkit 文档
+
+[项目首页](../README.md) · [快速开始](getting-started/快速开始.md) · [AI 协作规则](../AGENTS.md)
+
+第一次使用？按[快速开始](getting-started/快速开始.md)准备 UE、构建 HelloMiner 并验收，或从交接包直接试用成品。该页也列出了 `DRG_UE`、编译工具链、常见错误和模板交接步骤。
+
+## 按任务找手册
+
+在含 `FSD.uproject` 的工程根目录使用 PowerShell。下表的短命令前加 `./modkit.cmd`；`./modkit.cmd --help` 看完整列表。MintCat 是独立工具，按它自己的手册运行。
+
+| 任务 | 命令示例 | 手册 |
+|---|---|---|
+| 生成问候、编写自己的蓝图逻辑 | `generate HelloMiner`、`compile`、`run 自有命令名 -nullrhi` | [蓝图生成、Flow 与 Commandlet](guides/蓝图生成.md) |
+| 做可选的社区 H 菜单设置页 | `build HubMiner`、`hub-preview HubMiner`、`hub-check --pak "本地整合包路径"` | [Mod Hub 接入、版本与存档](guides/ModHub.md) |
+| 从生成切换到手改，检查依赖、Cook、核包 | `refs HelloMiner`、`pack HelloMiner`、`verify HelloMiner` | [打包清单与排错](guides/打包.md) |
+| 补齐 SDK 缺少的原版引用 | `virtual /Game/WeaponsNTools/AssaultRifle/WPN_AssaultRifle` | [虚拟资产的类型与边界](guides/虚拟资产.md) |
+| 查本地游戏包、蓝图字节码、骨架、材质和特效 | `catalog AssaultRifle/WPN_AssaultRifle`、`analyze /Game/WeaponsNTools/AssaultRifle/WPN_AssaultRifle --kms` | [游戏资产分析](reference/资产分析.md) |
+| 查看编辑器中的节点、控件、网格 LOD、材质与粒子 | `inspect /Engine/BasicShapes/Cube`、`inspect /Game/HelloMiner/InitSpacerig` | [编辑器分析](reference/编辑器分析.md) |
+| 回归控制器晚到、蓝图重载和防误发 | `test` | [自动化测试与实机分界](reference/自动化测试.md) |
+| 搜索、下载、导出第三方 Mod，封装单包或按配置整合 | `skills drg-mintcat` 只显示指引 | [MintCat CLI 分步操作与 PowerShell 示例](reference/MintCat-CLI.md) |
+| 把基础模板交给另一位开发者 | `build HelloMiner`、`build HubMiner`、`handoff` → `dist/DRG-Modkit.zip` | [交接给下一位开发者](getting-started/快速开始.md#交接给下一位开发者) |
+
+`Mods/` 放可构建的 Mod 配方，例如 [HelloMiner](../Mods/HelloMiner.json) 和 [HubMiner](../Mods/HubMiner.json)。[Examples/Virtual.json](../Examples/Virtual.json) 是**虚拟声明输入**，不是第三个 Mod。无游戏文件时可用 `virtual Examples/Virtual.json` 练习，再用 `virtual Examples/Virtual.json --verify` 重载检查；不要把声明发给玩家。
+
+## 查名称与需求
+
+- `skills` 列出 19 个技能，首项是 [drg-requirements](../.agents/skills/drg-requirements/SKILL.md)。`skills drg-requirements`、`skills drg-modhub` 或 `skills drg-test` 读取单篇。命令只展示指引；问题由 AI 在对话中提出，明确确认后才实施。
+- `skills drg-wiki` 说明如何辨认玩家外号。`wiki 喷子`、`wiki 喷子 --lang en`、`wiki "Grappling Hook"` 是可选联网查询，使用 Python 标准库。含中文默认查[中文 BWIKI](https://wiki.biligame.com/drg/)，其他默认查[英文 DRG Wiki](https://deeprockgalactic.wiki.gg/)。`--lang zh` 或 `--lang en` 指定站点；少数外号会展开为搜索词，不是通用翻译。只提交公开关键词，离线时用外观、动作和场景继续确认。
+- `sdk OnDeathDetailed` 只读 `Source/FSD`、`Source/FSDEngine` 中的类、字段和函数签名。Wiki 不能证明本机版本的资产路径和实际数值，SDK 也不是游戏实现；需要零售证据时用有权读取的匹配版本做[资产分析](reference/资产分析.md)。搜索、下载、封包和部署分别授权。
+
+## 实战教程
+
+[实战索引](tutorials/index.md) 按玩法列出第一步、碰到的原版资产和验收边界。下列文章是实现路线，不是一键生成器：
+
+- 新内容：[武器、改装与超频](tutorials/武器.md) · [怪物与刷怪](tutorials/怪物.md) · [地图、生态区与任务](tutorials/地图.md)
+- 玩家交互：[技能与多人](tutorials/技能与多人.md) · [HUD 与结算](tutorials/HUD与结算.md) · [音效](tutorials/音效.md) · [多语言](tutorials/多语言.md)
+
+## 给维护者：新增功能改哪里
+
+保留 `Start.cmd` 作为首包入口，`modkit.cmd` 调用 `Tools/modkit.py`。新增子命令在 Python 入口注册参数并分派，实现放到对应模块，不另加一套启动脚本。
+
+| 变更 | 维护位置（相对工程根目录） |
+|---|---|
+| 引擎查找、模块检查、进程与锁；配方校验；读写共用的 PAK 格式与 repak 调用 | `Tools/core/` 下的 `engine.py`、`mod.py`、`pak.py` |
+| 技能与 SDK 查询、Wiki、编辑器命令 | `Tools/commands/` 下的 `discovery.py`、`wiki.py`、`editor.py` |
+| Cooked 资产分析、Hub 宿主核对、UE 内引用采集 | `Tools/analysis/` 下的 `assets.py`、`hub.py`、`ue_refs.py` |
+| Cook、PAK、验包；交接包文件清单 | `Tools/packaging/pack.py`、`Tools/packaging/handoff.py`。新增工具包目录或二进制时同步更新 `template_files()`，用解压副本验证 |
+| 隔离工程和回归编排；分场景用例 | `Tools/tests/regression.py`；同目录的 `entry.py`、`assets.py`、`hub.py`、`virtual.py` |
+| 随附可执行文件与许可 | `Tools/bin/repak/`、`Tools/bin/UAssetStudio/`。更新时核对[工具来源、版本、SHA-256 与授权](reference/资产分析.md#3-工具来源) |
+
+编辑器 C++ 在 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`：`Blueprint/DRGStarterCommandlet.*` 负责普通入口生成与验证，`Common/DRGGraph.*` 提供共用建图工具（`#include "Common/DRGGraph.h"`）。Hub 相关逻辑放 `ModHub/`，编辑器分析放 `Inspect/`，虚拟声明放 `Virtual/`。修改 C++ 后先 `compile`，再重新生成相关资产；为新行为补上[回归与实机验收](reference/自动化测试.md)。
+
+文档按读者任务维护：首次操作放 `getting-started/`，制作流程放 `guides/`，命令细节、证据与排错放 `reference/`，玩法路线放 `tutorials/`。新增文章在本页登记；若影响 AI 协作，同时更新 [AGENTS.md](../AGENTS.md) 和相应项目技能。

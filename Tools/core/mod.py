@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from engine import CONTENT, DIST, ROOT, WORK, commandlet, read_json
+from core.engine import CONTENT, DIST, ROOT, WORK, commandlet, read_json
 
 ENTRIES = ('InitCave', 'InitSpacerig')
 HUB_ASSETS = ('SG_Preferences', 'BP_HubBridge', 'WBP_HubSettings')

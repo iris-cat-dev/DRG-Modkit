@@ -9,7 +9,7 @@
 | 把自己的 Cook 文件做成单 Mod | 0 → 4 | 可在指定目录找到的独立 `.pak`，不需要先搜 Mod |
 | 看一组启用的 Mod 能否整合 | 0 → 1 → 2 → 3 → 5 | MintCat 托管的整合产物及摘要，不部署到游戏 |
 
-**UE 源资产走 [Modkit 的 build / pack](打包.md)**。MintCat 的 `drg pak pack` 只封装已 Cook 的文件，不会编译蓝图；`mods pack` 是按配置整合，不是给单个 Mod 制作发行包。`modkit.cmd handoff` 则只交接开发模板。
+**UE 源资产走 [Modkit 的 build / pack](../guides/打包.md)**。MintCat 的 `drg pak pack` 只封装已 Cook 的文件，不会编译蓝图；`mods pack` 是按配置整合，不是给单个 Mod 制作发行包。`./modkit.cmd handoff` 则只交接开发模板。
 
 ## 0. 选择工具和独立目录
 
@@ -53,7 +53,7 @@ $Found.items | Select-Object displayName,author,profileUrl,@{n='remoteModId';e={
 
 - 实测本体是 `game:drg`，不是 `game:rogue-core`；`reference.remoteGameKey` 是 `drg`，不要混用。以 `modules list` 的 `sourceBindings` 为准。换 mod.io 时用 `$Source = 'modio'` 并重新搜索。`SOURCE_UNAUTHORIZED` 是来源未授权或凭据失效，不是没搜到。用该数据目录对应的官方授权流程，参考 `& $MC sources credentials set --help`，不要把 token 发到聊天或写入工程。
 - 有 `nextCursor` 时保持来源、游戏和查询条件不变，加 `--cursor $Found.nextCursor` 翻页。已知网页链接可用 `Invoke-Mint sources resolve-url --game-id $Game --url $Url`。已有 Profile 内查找用 `Invoke-Mint mods list --profile-id $ProfileId --query $Query --page-size 100`。
-- 昵称可能指原版机制，也可能指玩家作品。前者走 [drg-wiki](../.agents/skills/drg-wiki/SKILL.md)，后者核对作者、同名汉化版、依赖和页面链接。**只要搜索，到此为止。** 不能自动添加第一项。
+- 昵称可能指原版机制，也可能指玩家作品。前者走 [drg-wiki](../../.agents/skills/drg-wiki/SKILL.md)，后者核对作者、同名汉化版、依赖和页面链接。**只要搜索，到此为止。** 不能自动添加第一项。
 
 ## 2. 准备下载配置（写入独立 MintCat 数据库）
 

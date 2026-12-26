@@ -7,7 +7,7 @@ description: 分析 UE 材质、材质实例、父级、贴图通道、法线、
 
 新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。用画面部位和光照场景辨认「发亮」指底色、反光还是自发光。
 
-读 `docs/资产分析.md`、`docs/编辑器分析.md`。先确认哪个网格、哪一个 Section/槽和哪个运行时组件在使用目标材质。不要从贴图文件名直接猜通道。
+读[资产分析](../../../docs/reference/资产分析.md)、[编辑器分析](../../../docs/reference/编辑器分析.md)。先确认哪个网格、哪一个 Section/槽和哪个运行时组件在使用目标材质。不要从贴图文件名直接猜通道。
 
 1. 游戏示例 `./modkit.cmd analyze /Game/Art/Environments/SpaceRig/Materials/MI_EmmisiveGreener_01`。看 `materials[].fields` 的 Parent、Scalar/Vector/Texture 参数和 BasePropertyOverrides；递归到父级，以参数名、Association、层索引比对，区分覆盖、继承和运行时 MID 写入。
 2. 编辑器示例 `./modkit.cmd inspect /Engine/BasicShapes/BasicShapeMaterial`。追采样器、UV、通道、混合模式、着色模型和纹理；对输入贴图另跑 inspect。Cook 后不保证还原表达式图，缺失的连线和像素内容标明未知。

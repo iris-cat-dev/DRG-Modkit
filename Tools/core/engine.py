@@ -7,12 +7,14 @@ import re
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+TOOLS = Path(__file__).resolve().parents[1]
+ROOT = TOOLS.parent
 PROJECT = ROOT / 'FSD.uproject'
 CONTENT = ROOT / 'Content'
 WORK = ROOT / 'Saved/Modkit'
 DIST = ROOT / 'dist'
-REPAK = ROOT / 'Tools/repak/repak.exe'
+REPAK = TOOLS / 'bin/repak/repak.exe'
+UAS = TOOLS / 'bin/UAssetStudio/UAssetStudio.Cli.exe'
 
 
 def read_json(path):

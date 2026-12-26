@@ -6,9 +6,9 @@ import re
 import subprocess
 import tempfile
 
-from engine import REPAK, ROOT, WORK, commandlet, read_json
-from mod import json_text, packages, sha256
-from pack import OPTIONAL, repak
+from core.engine import REPAK, UAS, WORK, read_json
+from core.mod import json_text, packages, sha256
+from core.pak import MOUNT, OPTIONAL, repak
 
 
 def stock_pak(explicit):
@@ -30,7 +30,7 @@ def stock_pak(explicit):
     raise ValueError('请通过 --pak 或 DRG_STOCK_PAK 指定有权使用的本地 PAK。')
 
 
-MOUNTS = {'/Game/': 'FSD/Content/', '/Engine/': 'Engine/Content/'}
+MOUNTS = {'/Game/': MOUNT, '/Engine/': 'Engine/Content/'}
 
 
 def package_file(path):
@@ -63,18 +63,6 @@ def catalog(query, pak):
     print('{} 个匹配，完整清单：{}'.format(len(hits), report))
 
 
-def inspect_asset(path):
-    package_file(path)
-    out = WORK / 'Inspect' / (path[1:] + '.json')
-    out.parent.mkdir(parents=True, exist_ok=True)
-    commandlet('DRGInspect', out.with_suffix('.log'), '-nullrhi', '-Asset=' + path,
-               '-Output=' + out.as_posix(), marker='DRG_INSPECT_OK')
-    data = read_json(out)
-    if data['path'] != path:
-        raise ValueError('报告包路径与请求不一致。')
-    print(data['class'], out)
-
-
 def declaration_from_pak(package, pak):
     """Use exactly the top-level export; never infer a type from a filename."""
     package_file(package)
@@ -105,20 +93,6 @@ def declaration_from_pak(package, pak):
     return spec
 
 
-def virtual(spec, verify_only, pak):
-    if spec.startswith('/Game/'):
-        spec = declaration_from_pak(spec, pak)
-    elif pak:
-        raise ValueError('--pak 只适用于 /Game/ 包名。')
-    else:
-        spec = Path(spec).resolve(strict=True)
-    args = ['-nullrhi', '-Spec=' + spec.as_posix()]
-    if not verify_only:
-        commandlet('DRGVirtual', WORK / 'Virtual.log', *args, marker='DRG_VIRTUAL_OK')
-    commandlet('DRGVirtual', WORK / 'VirtualVerify.log', *args, '-Verify', marker='DRG_VIRTUAL_VERIFY_OK')
-    print('虚拟资产已在独立进程核验。仅作声明，不可发布：', spec)
-
-
 def extract(pak, package, folder):
     stem = package_file(package)
     names = set(repak('list', pak))
@@ -135,7 +109,7 @@ def extract(pak, package, folder):
 
 
 def studio(action, source, *flags):
-    cli = os.environ.get('DRG_UAS') or str(ROOT / 'Tools/UAssetStudio.Cli.exe')
+    cli = os.environ.get('DRG_UAS') or str(UAS)
     result = subprocess.run([cli, action, str(source), '--ue-version', 'VER_UE4_27', *map(str, flags)],
                             capture_output=True, encoding='utf-8', errors='replace')
     # Some UAS builds report exceptions on stderr with a successful exit code.

@@ -3,8 +3,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from assets import expressions, extract, stock_pak, studio
-from engine import read_json
+from analysis.assets import expressions, extract, stock_pak, studio
+from core.engine import read_json
 
 HOST = '/Game/ModHub/Mod_ModHub'
 MOD = '/Game/_ModHub/IHubMod'

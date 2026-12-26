@@ -9,7 +9,7 @@ description: DRG UMG、HUD、结算统计、提示、输入遮挡、FText、Poly
 
 需求是社区 Mod Hub 的内嵌设置页时，转 [drg-modhub](../drg-modhub/SKILL.md)。页面由 Hub 挂载，不要像 HUD 一样自行 AddToViewport 或抢输入。
 
-先读 `docs/实战/HUD与结算.md` 或 `docs/实战/多语言.md`。`./modkit.cmd inspect /Game/HelloMiner/WBP_Greeting` 用于核对本机控件层级和文本；原版控件要用 `analyze`，不能假定有编辑器源码。
+先读 [HUD 与结算](../../../docs/tutorials/HUD与结算.md)或[多语言](../../../docs/tutorials/多语言.md)。`./modkit.cmd inspect /Game/HelloMiner/WBP_Greeting` 用于核对本机控件层级和文本；原版控件要用 `analyze`，不能假定有编辑器源码。
 
 1. 计数用权威事件，真实伤害以实际扣除的敌方生命为准。过杀、护盾、友伤、无归属分别测。每局用 PlayerId 关联，不按昵称或卡片顺序；明确跨图保留和下一局重置点。防止重复刷新重复插入。
 2. 等有效本地控制器，跳过专服，创建一次，在退出、拥有者变化或超时时清理。检查锚点、长文本缩放、DPI、HitTestInvisible 和焦点。用不同分辨率实际观察，不能从字节码断言布局。

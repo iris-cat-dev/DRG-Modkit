@@ -7,7 +7,7 @@ description: 用 MintCat 1.0 CLI 搜索 ModCat 或 mod.io 上的 DRG Mod、下�
 
 新委托先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待确认。若用户把「模组」当作装备超频，先用 [drg-wiki](../drg-wiki/SKILL.md) 辨认。说「打包」要问清是给玩家的单个 Mod、把启用的 Mod 合起来测试，还是把可编辑模板交给另一个开发者。不能默认要安装到游戏。
 
-按 [MintCat CLI 手册](../../../docs/MintCat-CLI.md) 的第 0 节准备工具。使用配套 `mintcat.exe`、`mintcatd.exe` 和 DRG 模块，显式选择独立 `--data-dir`。不要沿用常用 Profile、猜远程 ID、读取或索要明文 token。命令参数以该版本 `--help` 为准。
+按 [MintCat CLI 手册](../../../docs/reference/MintCat-CLI.md) 的第 0 节准备工具。使用配套 `mintcat.exe`、`mintcatd.exe` 和 DRG 模块，显式选择独立 `--data-dir`。不要沿用常用 Profile、猜远程 ID、读取或索要明文 token。命令参数以该版本 `--help` 为准。
 
 如果在找 mod.io 社区 Mod Hub，核对 DRG 和作者 GoldBl4d3。拿到获准使用的 PAK 后，按 [drg-modhub](../drg-modhub/SKILL.md) 运行 `./modkit.cmd hub-check --pak $pak` 检查宿主和接口；不要把宿主塞进自制单包。
 

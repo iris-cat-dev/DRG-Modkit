@@ -7,7 +7,7 @@ description: DRG 洞穴布景、独立生态区、任务终端、区域解锁、
 
 新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。用 `drg-wiki` 辨认地名，分清「那张图」指生态区、任务类型、固定场景还是局部布景。
 
-读 `docs/实战/地图.md`。现有洞穴布景用 `InitCave` 等地形就绪；编辑器构图用 `.umap` 预览；独立生态仍使用 `LVL_Procedural`，不是发一张关卡。查 `./modkit.cmd sdk PlanetZone` 与 `./modkit.cmd sdk Biome`。缺少同版零售表和可核验的读写工具时列明输入，不能拿猜测的记录覆盖游戏。
+读[地图实战](../../../docs/tutorials/地图.md)。现有洞穴布景用 `InitCave` 等地形就绪；编辑器构图用 `.umap` 预览；独立生态仍使用 `LVL_Procedural`，不是发一张关卡。查 `./modkit.cmd sdk PlanetZone` 与 `./modkit.cmd sdk Biome`。缺少同版零售表和可核验的读写工具时列明输入，不能拿猜测的记录覆盖游戏。
 
 1. 记录基准版本、指纹和合并者。为独立区域选未冲突身份及统计 ID；保留原生成参数先接最小采矿任务。查 `MissionSetup.Biomes`、两处 `PlanetZones`、`RequiredMissions`、锁条件、区域控件和实际事件分发表。两张新图不能各写一份同路径任务表。
 2. 原生点击进入而非直接调用选中函数。有卡没任务查当轮任务和区域映射，有任务点不了查锁、槽位与分发。有跨版本变化，停止沿用旧数组索引、CSG 槽或字节偏移。

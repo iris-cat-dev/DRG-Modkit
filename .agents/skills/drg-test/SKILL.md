@@ -7,7 +7,7 @@ description: 编写、运行与排查 DRG 自动化测试、验证 UE 蓝图运�
 
 新委托先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认测试目标与通过条件。已确认开发任务的配套验收直接沿用该确认单。
 
-读 `docs/自动化测试.md` 和 `Tools/regression.py`。将目标写成前置状态、玩家动作、应变值、不应变值、清理。明确要证实的是生成器、真实蓝图执行、Cook 后的包，还是游戏联机。不要把一个层级冒充另一个。
+读[自动化测试手册](../../../docs/reference/自动化测试.md)和 `Tools/tests/regression.py`。按场景查同目录的 `entry.py`、`assets.py`、`virtual.py`、`hub.py`。将目标写成前置状态、玩家动作、应变值、不应变值、清理。明确要证实的是生成器、真实蓝图执行、Cook 后的包，还是游戏联机。不要把一个层级冒充另一个。
 
 1. 模板变更先 `./modkit.cmd doctor`，若改 C++ 先 `./modkit.cmd compile`。关编辑器后 `./modkit.cmd test`。在终端指向的 `Results.json` 核对 passed、每步退出码及预期拒绝，失败查同目录第一条相关 UE 错误。不要改断言去迎合回归。
 2. 业务 Mod 用隔离副本：输入与固定种子入档，生成、单独进程加载、触发真实事件、复查对象状态、退出清理。`./modkit.cmd run 名称 -nullrhi` 调用自有验证 Commandlet，`-Verify` 是业务参数，不是所有命令通用。用明确非零退出码报告错误。需要像素或 GPU 的检查不得带 `-nullrhi`。

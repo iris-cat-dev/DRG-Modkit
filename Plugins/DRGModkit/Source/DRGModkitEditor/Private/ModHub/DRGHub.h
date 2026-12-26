@@ -1,6 +1,6 @@
 #pragma once
 
-#include "DRGGraph.h"
+#include "Common/DRGGraph.h"
 
 namespace DRGHub
 {

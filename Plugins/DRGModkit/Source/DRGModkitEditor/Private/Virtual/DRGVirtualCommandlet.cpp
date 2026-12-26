@@ -1,5 +1,5 @@
 #include "DRGVirtualCommandlet.h"
-#include "DRGGraph.h"
+#include "Common/DRGGraph.h"
 #include "Components/ActorComponent.h"
 #include "Engine/Brush.h"
 #include "Engine/DataAsset.h"

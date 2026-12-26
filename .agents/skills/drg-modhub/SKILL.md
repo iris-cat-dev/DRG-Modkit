@@ -7,7 +7,7 @@ description: mod.io 社区 Mod Hub、H 菜单、嵌入式蓝图设置页、IHubM
 
 先执行 [drg-requirements](../drg-requirements/SKILL.md)，逐轮提问并等待确认。玩家说「加个菜单」先确认从哪里打开、哪些场景可调、没人装菜单时要怎样。列出设置名、默认值、范围、触发、是否保存/重置、谁有权改。要调伤害、刷怪等先读 [drg-net](../drg-net/SKILL.md)，本地存档不能代替房主判定。
 
-确认后读 [Mod Hub 手册](../../../docs/ModHub.md) 与 `Mods/HubMiner.json`：
+确认后读 [Mod Hub 手册](../../../docs/guides/ModHub.md)与 [HubMiner 清单](../../../Mods/HubMiner.json)。接口检查在 `Tools/analysis/hub.py`，蓝图生成与验证在编辑器模块的 `Private/ModHub/`。
 
 1. `./modkit.cmd doctor`。有社区宿主或整合包时 `./modkit.cmd hub-check --pak $pak` 核验作者、版本、发现调用与四个方法。不是用自制示例当宿主。缺包能离线开发，但不能宣称本机版本兼容。取包经过授权才用 [drg-mintcat](../drg-mintcat/SKILL.md)，不能擅自安装。
 2. 新项目用独立 ID，`./modkit.cmd new MyNotice --modhub --entry InitSpacerig --title "空间站提示"`，然后 `./modkit.cmd build MyNotice`。已有 starter 在清单里加 `hub`，已有 manual 先按手册拆分引用。不要在已有内容上重跑 new；示例只是可运行的问候设置，业务改动要实际连接目标变量、事件和存档。

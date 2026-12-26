@@ -4,7 +4,7 @@
 
 ## 从零跑通
 
-1. 只试成品可直接取 `dist/HubMiner.pak`。要生成编辑器蓝图，关闭此工程的 UE，在根目录 PowerShell 执行：
+1. 使用[交接包](../getting-started/快速开始.md)只试成品时，可直接取 `dist/HubMiner.pak`。从 GitHub 取得的开发版不带成品。要构建 PAK 或生成编辑器蓝图，关闭此工程的 UE，在根目录 PowerShell 执行：
 
 ```powershell
 ./modkit.cmd doctor
@@ -14,7 +14,7 @@
 
 有可用 GPU 时，`./modkit.cmd hub-preview HubMiner` 可在构建后单独渲染设置页，输出 `Saved/Modkit/HubMiner/HubPreview.png`。这是 UE 的 600 × 440 控件预览，不是游戏截图，不含宿主、真实分辨率或其他 Mod。常规 `build` 和 `test` 仍使用无窗口验证，不需要执行此步。
 
-2. 在独立测试配置里只启用 HubMiner，先停用 HelloMiner（同为进站问候）。集成并重启，在空间站应有 4 秒默认问候。再从 [mod.io DRG](https://mod.io/g/drg) 搜 **Mod Hub**，核对作者和游戏，单独启用宿主，重新集成、重启。使用 [MintCat CLI](MintCat-CLI.md) 时先确认来源已授权；只下载不等于安装。用 H 或玩家改过的 Hub 键打开，找到「矿工问候 → 问候设置」。示例默认只在空间站，进洞没有该页。
+2. 在独立测试配置里只启用 HubMiner，先停用 HelloMiner（同为进站问候）。集成并重启，在空间站应有 4 秒默认问候。再从 [mod.io DRG](https://mod.io/g/drg) 搜 **Mod Hub**，核对作者和游戏，单独启用宿主，重新集成、重启。使用 [MintCat CLI](../reference/MintCat-CLI.md) 时先确认来源已授权；只下载不等于安装。用 H 或玩家改过的 Hub 键打开，找到「矿工问候 → 问候设置」。示例默认只在空间站，进洞没有该页。
 3. 修改开关、不透明度（25–100%）、琥珀/薄荷/珊瑚色或重播键，按「应用并保存」。未绑定时不会触发快捷键。只选单键，避开 H、聊天和游戏操作键；不修改全局输入映射。这里用本页的 `InputKeySelector`，不向 Hub 的全局键位页注册。恢复默认会立即写回。本页控制本机问候，不是联机权威配置。
 
 新建自己的副本，不改示例：
@@ -54,7 +54,7 @@ if ($LASTEXITCODE) { throw '请先核对来源、版本和接口' }
 
 ## 把模板接到自己的逻辑
 
-生成后在 UE 打开 `Content/<ID>`。源码在 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`：
+生成后在 UE 打开 `Content/<ID>`。源码在 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/ModHub/`：
 
 - `DRGHub.cpp`：生成两个共享虚拟接口，复用时核对标记与签名；创建 `BP_HubBridge`。宿主要求的是 Actor，不是孤立控件。按需 `CreateWidget` 并缓存 `SettingsPage`，返回同一实例，页面由 Hub 挂载。
 - `DRGHubEntry.cpp`：`InitSpacerig` 或 `InitCave` 只硬引用 `SG_Preferences` 和 `WBP_Greeting`。跳过专服，等本地玩家，先构造默认数据。`AttachHub` 查询已加载的 `/Game/ModHub/Mod_ModHub.Mod_ModHub_C`，无宿主不会尝试加载不存在的第三方包。每 0.25 秒再查一次，最多 20 次；超时仍能使用基础问候。宿主就绪后按字符串加载自有桥，查重、读档、生成。入口不要硬引用桥/设置页/接口，否则没装 Hub 也可能因加载失败丢失基础功能。

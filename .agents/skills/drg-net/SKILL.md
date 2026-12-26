@@ -7,7 +7,7 @@ description: DRG 职业技能、额外工具、输入、网络所有权、RPC、
 
 新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。「联机能用」要分清谁装、谁触发、谁看到、谁受到实际影响。
 
-先读 `docs/实战/技能与多人.md`，用 `./modkit.cmd sdk GetCharacterIDFromCharacter`、`./modkit.cmd sdk OnEnemySpawned` 定位实际入口。列一张对象表，写 Spawn 端、Owner、相关性、状态写入者、销毁条件。仅本地显示的功能不强加网络同步。
+先读[技能与多人](../../../docs/tutorials/技能与多人.md)，用 `./modkit.cmd sdk GetCharacterIDFromCharacter`、`./modkit.cmd sdk OnEnemySpawned` 定位实际入口。列一张对象表，写 Spawn 端、Owner、相关性、状态写入者、销毁条件。仅本地显示的功能不强加网络同步。
 
 1. `InitCave` 可能早于玩家。服务器按 Pawn 登记、去重、重生清理，常驻技能 Actor 复制给所属玩家并设置正确 Owner。客户端自己创建的 Actor 有 Authority 也不代表能向服务器发 RPC。
 2. 本地控制且输入有效才发一次按下请求。服务器验证 Owner、职业、生存状态、冷却、距离和遮挡，自己确定目标，不信任客机的伤害或落点。成功回执从常驻对象发；落点表现不能仅 Owner 可见。
