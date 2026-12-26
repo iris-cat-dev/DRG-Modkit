@@ -5,7 +5,7 @@ description: DRG UMG、HUD、结算统计、提示、输入遮挡、FText、Poly
 
 # 本地显示，不把 UI 当作权威状态
 
-新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。让玩家描述打开方式、哪一屏哪一块、显示给谁；可用截图定位，不要求控件名。
+从打开方式、屏幕位置和显示对象定位控件，可结合截图，不要求玩家提供控件名。
 
 需求是社区 Mod Hub 的内嵌设置页时，转 [drg-modhub](../drg-modhub/SKILL.md)。页面由 Hub 挂载，不要像 HUD 一样自行 AddToViewport 或抢输入。
 

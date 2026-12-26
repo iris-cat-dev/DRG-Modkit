@@ -5,7 +5,7 @@ description: DRG 音效事件、SoundCue 引用、SoundWave、循环、衰减、
 
 # 先找唯一的播放事件
 
-新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。听到「那声响」时问触发动作、谁能听到和是否循环，先分清开火、命中和提示音。
+用触发动作、听众和循环方式区分开火、命中和提示音。
 
 读[音效实战](../../../docs/tutorials/音效.md)。按事件列触发确认端、听众、位置、单发/循环、取消和结束条件。原生 Cue 用 `catalog` 查路径、`analyze` 查类型和依赖，然后按 `drg-virtual` 只声明；自有短音效才实际导入并把 Wave、Cue 及 bulk 入包。
 

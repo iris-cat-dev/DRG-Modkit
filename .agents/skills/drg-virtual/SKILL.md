@@ -5,7 +5,7 @@ description: 为 SDK 生成游戏原版资产的虚拟声明、原生父蓝图�
 
 # 声明是编译依赖，不是游戏内容
 
-新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。先区分需要可引用的声明还是真实素材；俗称用 `drg-wiki` 辨认，不能拿词条当资产路径。
+先区分需要可引用的声明还是真实素材；俗称不明可用 `drg-wiki` 辨认，不能拿词条当资产路径。
 
 读[虚拟资产手册](../../../docs/guides/虚拟资产.md)、[声明示例](../../../Examples/Virtual.json)。新 Mod 先确认缺的是原生类、资产、还是该资产的实际行为。`Source/FSD` 给的是 `/Script/FSD` 声明；`virtual` 负责 `/Game` 资产身份，不能凭空恢复骨架、着色器、逻辑和原版默认值。
 

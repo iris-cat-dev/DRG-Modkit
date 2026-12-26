@@ -5,7 +5,7 @@ description: 分析 DRG StaticMesh、SkeletalMesh、骨架、LOD、材质槽、�
 
 # 分清渲染网格、骨架与查询体
 
-新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。通过视角、动作和部位区分手持、队友视角、终端预览和碰撞范围。
+通过视角、动作和部位区分手持、队友视角、终端预览和碰撞范围。
 
 读[资产分析](../../../docs/reference/资产分析.md)和[编辑器分析](../../../docs/reference/编辑器分析.md)。模型归属武器或敌人时再查对应专题。不要从资产名前缀猜类型。
 

@@ -5,7 +5,7 @@ description: 分析 DRG 粒子、Cascade、Niagara、贴花、弹道拖尾、预
 
 # 从发射器查到触发和回收
 
-新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。用颜色、位置、出现时机或截图辨认效果；问清只改表现还是连伤害判定也改。
+用颜色、位置、出现时机或截图辨认效果。只改表现时保留伤害判定。
 
 先读[资产分析](../../../docs/reference/资产分析.md)。确认对象是 `ParticleSystem`、`NiagaraSystem`、材质驱动的贴花还是 UMG；不能在 `UParticleSystem` 字段填 Niagara 路径。
 

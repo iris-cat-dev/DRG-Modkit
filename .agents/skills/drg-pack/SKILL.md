@@ -5,7 +5,7 @@ description: 编写 manual 清单、查资产依赖、Cook、制作或复核 V11
 
 # 从白名单出包，不从 Cook 目录猜包
 
-新委托先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。分清给玩家的 PAK、给作者的可编辑工程和干净模板 ZIP。
+按交付目标区分给玩家的 PAK、给作者的可编辑工程和干净模板 ZIP。
 
 读[打包手册](../../../docs/guides/打包.md)，清单规则查 `Tools/core/mod.py`，Cook 和验包查 `Tools/packaging/pack.py`，交接范围查 `Tools/packaging/handoff.py`。以下用 HelloMiner 举例，替换成实际 ID。输入只有已 Cook 的成品时不要伪装成可编辑源资产。
 

@@ -5,7 +5,7 @@ description: DRG 洞穴布景、独立生态区、任务终端、区域解锁、
 
 # 先确定地图接入层
 
-新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。用 `drg-wiki` 辨认地名，分清「那张图」指生态区、任务类型、固定场景还是局部布景。
+分清「那张图」指生态区、任务类型、固定场景还是局部布景。地名不明时用 `drg-wiki` 辨认。
 
 读[地图实战](../../../docs/tutorials/地图.md)。现有洞穴布景用 `InitCave` 等地形就绪；编辑器构图用 `.umap` 预览；独立生态仍使用 `LVL_Procedural`，不是发一张关卡。查 `./modkit.cmd sdk PlanetZone` 与 `./modkit.cmd sdk Biome`。缺少同版零售表和可核验的读写工具时列明输入，不能拿猜测的记录覆盖游戏。
 

@@ -5,7 +5,7 @@ description: 给 DRG 新增职业装备、替换持枪外观、改装层、超�
 
 # 装备先确认身份，再做表现
 
-新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。俗称用 `drg-wiki` 列候选，区分职业、主副手、武器本体和某个超频，不凭「喷子」直接选枪。
+区分职业、主副手、武器本体和某个超频。俗称不明可用 `drg-wiki` 列候选，不凭「喷子」直接选枪。
 
 读[武器实战](../../../docs/tutorials/武器.md)，查 `./modkit.cmd sdk InventoryList`、`./modkit.cmd sdk OverclockBank` 和所选母枪声明。只有按键技能改走 `drg-net`，不要占用职业清单。
 

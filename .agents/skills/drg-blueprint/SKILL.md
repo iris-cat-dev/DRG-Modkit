@@ -5,7 +5,7 @@ description: 用 UE4 编辑器 C++、Commandlet、K2 Flow 生成 DRG 蓝图，�
 
 # 把逻辑留在零售可执行的蓝图里
 
-新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。问玩家动作、可见结果和不应触发的情况，别让用户猜技术接口。
+从玩家动作、可见结果和不应触发的情况定位蓝图入口，技术接口自行查证。
 
 先读[蓝图生成手册](../../../docs/guides/蓝图生成.md)，再读 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/` 下的 `Common/DRGGraph.h` 和 `Blueprint/DRGStarterCommandlet.cpp`。只查需要的接口，不读完整 SDK。
 

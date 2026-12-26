@@ -16,9 +16,9 @@
 
 用 AI 编程工具打开**工程根目录**。支持项目技能的客户端可直接读取 `.agents/skills`；Claude Code 用 `/drg-modkit`，其他客户端从 [AGENTS.md](AGENTS.md) 开始。可以这样说：
 
-> 先读 AGENTS.md，先问我，等我确认后再做。新建一个独立的 SupplyNote，进洞显示「补给前先问队友」。不要改示例、存档或游戏目录。确认后请执行 build、verify，给我 PAK、SHA-256 和实机验收步骤。
+> 新建独立的 SupplyNote，进洞时给本人显示「补给前先问队友」。不要改示例、存档或游戏目录。执行 build、verify，给我 PAK、SHA-256 和实机验收步骤。
 
-AI 必须先按[需求评估](.agents/skills/drg-requirements/SKILL.md)提问并等待，每轮 1–3 问。外号或截图也可以，先认准对象，再确认目标、边界、风险、交付物和验收标准。**你明确同意当前完整方案后才开工**；变更需求要重新确认。双击示例、手动执行命令和自动回归不触发访谈。
+目标明确就直接做，补充条件后接着做。外号、截图也可以，AI 先查已有资料，只有影响结果的歧义才[集中询问](.agents/skills/drg-requirements/SKILL.md)。想先看方案可以直接说。要实际运行，可说「帮我在隔离副本进任务实测」，AI 可部署、启动、取证和回滚；外部工具要求人工审批时只交接该步。
 
 ## 示例与能力边界
 
@@ -30,4 +30,4 @@ AI 必须先按[需求评估](.agents/skills/drg-requirements/SKILL.md)提问并
 
 `Mods/` 放可运行的构建配方。要做自己的 Mod，见[新建进洞提醒](docs/getting-started/快速开始.md#换成自己的进洞提醒)；手改蓝图前先按[打包手册](docs/guides/打包.md)切到 `manual`。
 
-工程提供 FSD 反射声明与编辑器插件，不是游戏源码，也不能独立运行 DRG。武器、怪物、联机等玩法需另行实现；[自动回归](docs/reference/自动化测试.md)和 `verify` 不能替代游戏实测。项目按 [MIT](LICENSE) 许可提供，[随附工具](docs/reference/资产分析.md#3-工具来源)受各自授权约束。MintCat 搜索、下载、封包和部署须[分别授权](docs/reference/MintCat-CLI.md)。
+工程提供 FSD 反射声明与编辑器插件，不是游戏源码，也不能独立运行 DRG。武器、怪物、联机等玩法需另行实现；[自动回归](docs/reference/自动化测试.md)和 `verify` 不能替代游戏实测。项目按 [MIT](LICENSE) 许可提供，[随附工具](docs/reference/资产分析.md#3-工具来源)受各自授权约束。搜索、下载、封包和隔离部署见 [MintCat 手册](docs/reference/MintCat-CLI.md)。

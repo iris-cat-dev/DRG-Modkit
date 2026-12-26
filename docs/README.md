@@ -17,16 +17,16 @@
 | 查本地游戏包、蓝图字节码、骨架、材质和特效 | `catalog AssaultRifle/WPN_AssaultRifle`、`analyze /Game/WeaponsNTools/AssaultRifle/WPN_AssaultRifle --kms` | [游戏资产分析](reference/资产分析.md) |
 | 查看编辑器中的节点、控件、网格 LOD、材质与粒子 | `inspect /Engine/BasicShapes/Cube`、`inspect /Game/HelloMiner/InitSpacerig` | [编辑器分析](reference/编辑器分析.md) |
 | 回归控制器晚到、蓝图重载和防误发 | `test` | [自动化测试与实机分界](reference/自动化测试.md) |
-| 搜索、下载、导出第三方 Mod，封装单包或按配置整合 | `skills drg-mintcat` 只显示指引 | [MintCat CLI 分步操作与 PowerShell 示例](reference/MintCat-CLI.md) |
+| 搜索、下载、导出第三方 Mod，封包、整合或隔离部署实测 | `skills drg-mintcat` 只显示指引 | [MintCat CLI 分步操作与 PowerShell 示例](reference/MintCat-CLI.md) |
 | 把基础模板交给另一位开发者 | `build HelloMiner`、`build HubMiner`、`handoff` → `dist/DRG-Modkit.zip` | [交接给下一位开发者](getting-started/快速开始.md#交接给下一位开发者) |
 
 `Mods/` 放可构建的 Mod 配方，例如 [HelloMiner](../Mods/HelloMiner.json) 和 [HubMiner](../Mods/HubMiner.json)。[Examples/Virtual.json](../Examples/Virtual.json) 是**虚拟声明输入**，不是第三个 Mod。无游戏文件时可用 `virtual Examples/Virtual.json` 练习，再用 `virtual Examples/Virtual.json --verify` 重载检查；不要把声明发给玩家。
 
 ## 查名称与需求
 
-- `skills` 列出 19 个技能，首项是 [drg-requirements](../.agents/skills/drg-requirements/SKILL.md)。`skills drg-requirements`、`skills drg-modhub` 或 `skills drg-test` 读取单篇。命令只展示指引；问题由 AI 在对话中提出，明确确认后才实施。
-- `skills drg-wiki` 说明如何辨认玩家外号。`wiki 喷子`、`wiki 喷子 --lang en`、`wiki "Grappling Hook"` 是可选联网查询，使用 Python 标准库。含中文默认查[中文 BWIKI](https://wiki.biligame.com/drg/)，其他默认查[英文 DRG Wiki](https://deeprockgalactic.wiki.gg/)。`--lang zh` 或 `--lang en` 指定站点；少数外号会展开为搜索词，不是通用翻译。只提交公开关键词，离线时用外观、动作和场景继续确认。
-- `sdk OnDeathDetailed` 只读 `Source/FSD`、`Source/FSDEngine` 中的类、字段和函数签名。Wiki 不能证明本机版本的资产路径和实际数值，SDK 也不是游戏实现；需要零售证据时用有权读取的匹配版本做[资产分析](reference/资产分析.md)。搜索、下载、封包和部署分别授权。
+- `skills` 列出 19 个技能；`skills drg-requirements`、`skills drg-modhub` 或 `skills drg-test` 读取单篇。按任务选择，不用按顺序执行。目标明确时直接做，有关键歧义时再参考 [drg-requirements](../.agents/skills/drg-requirements/SKILL.md)。
+- `skills drg-wiki` 说明如何辨认玩家外号。`wiki 喷子`、`wiki 喷子 --lang en`、`wiki "Grappling Hook"` 是可选联网查询，使用 Python 标准库。含中文默认查[中文 BWIKI](https://wiki.biligame.com/drg/)，其他默认查[英文 DRG Wiki](https://deeprockgalactic.wiki.gg/)。`--lang zh` 或 `--lang en` 指定站点；少数外号会展开为搜索词，不是通用翻译。只提交公开关键词，离线时用外观、动作和场景辨认。
+- `sdk OnDeathDetailed` 只读 `Source/FSD`、`Source/FSDEngine` 中的类、字段和函数签名。Wiki 不能证明本机版本的资产路径和实际数值，SDK 也不是游戏实现；需要零售证据时用有权读取的匹配版本做[资产分析](reference/资产分析.md)。
 
 ## 实战教程
 

@@ -1,4 +1,4 @@
-# MintCat CLI：搜 Mod、下载原件、制作 PAK 与配置整合包
+# MintCat CLI：搜索、下载、封包与隔离实测
 
 适用于 Windows **MintCat 1.0.0 产品 CLI**（`mintcat.exe`，不是 `mintcat-code`）。以下命令在同一个 PowerShell 窗口、Modkit 工程根目录执行。先做第 0 节，再按目标选路线。
 
@@ -8,8 +8,11 @@
 | 下载某个 Mod 用于核对 | 0 → 1 → 2 → 3 | 独立 Profile 的缓存 + 导出的原件，不安装 |
 | 把自己的 Cook 文件做成单 Mod | 0 → 4 | 可在指定目录找到的独立 `.pak`，不需要先搜 Mod |
 | 看一组启用的 Mod 能否整合 | 0 → 1 → 2 → 3 → 5 | MintCat 托管的整合产物及摘要，不部署到游戏 |
+| 在 DRG 实测本地 PAK | 0 → 6 | 隔离安装回执、实际进程和指定场景的观测结果 |
 
 **UE 源资产走 [Modkit 的 build / pack](../guides/打包.md)**。MintCat 的 `drg pak pack` 只封装已 Cook 的文件，不会编译蓝图；`mods pack` 是按配置整合，不是给单个 Mod 制作发行包。`./modkit.cmd handoff` 则只交接开发模板。
+
+按最终目标选择步骤，不用每一步都向用户索要许可。下文 `Read-Host` 为交互示例，已知的路径、ID 等直接赋值。工具要求的文件选择和安装审批以实际返回为准。
 
 ## 0. 选择工具和独立目录
 
@@ -57,7 +60,7 @@ $Found.items | Select-Object displayName,author,profileUrl,@{n='remoteModId';e={
 
 ## 2. 准备下载配置（写入独立 MintCat 数据库）
 
-下面演示 Steam 本体。运行前确认允许创建测试配置并添加指定 Mod。先看搜索表，再输入其中的 `remoteModId`。发现多个安装目录时不要盲选第一条，按输出的 `rootPath` 筛到唯一一条后继续。没有自动发现时用 `& $MC games register --help` 核对本机安装根目录和 `variantId`，不是 Paks 目录。
+下面演示下载指定 Mod 到独立配置。先核对搜索结果的 `remoteModId`。发现多个安装目录时按 `rootPath` 筛到唯一一条。没有自动发现时用 `& $MC games register --help` 核对安装根目录和 `variantId`，不是 Paks 目录。**实测副本用第 6 节指定目标，不要把下例发现的 Steam 常用目录当作隔离副本。**
 
 ```powershell
 $RemoteId = Read-Host '粘贴已核准结果的 remoteModId'
@@ -80,7 +83,7 @@ $Profile | Format-List profileId,active,revision,contentRevision
 
 ## 3. 添加、等待实际下载、导出原件
 
-`mods add` 会往指定配置写入条目，通常还会启动单独的下载任务。此例不自动加入依赖；需要依赖时先确认新增范围再把 `includeDependencies` 改为 `$true`。JSON 用 `--params-file -` 从标准输入传入，避免 Windows PowerShell 吞掉引号。
+`mods add` 会往指定配置写入条目，通常还会启动单独的下载任务。此例不自动加入依赖；任务需要且来源、依赖关系明确时可把 `includeDependencies` 改为 `$true`。JSON 用 `--params-file -` 从标准输入传入，避免 Windows PowerShell 吞掉引号。
 
 ```powershell
 $State = (Invoke-Mint profiles content-state --profile-id $ProfileId).result
@@ -153,7 +156,7 @@ Get-FileHash -LiteralPath (Join-Path $Round $Built.output) -Algorithm SHA256
 
 ## 5. 整合已启用的 Mod：`mods pack`（不安装）
 
-使用第 2–3 节的专用配置。先审阅启用列表和冲突，确认所有列出的 Mod 都应该参与。需要加别的 Mod 时用同一 Profile、重新读取内容版本，逐个完成第 3 节。下面按普通 PAK/ZIP 输入演示；特殊目录包、冲突、未验证缓存、缺失依赖先人工处理。
+使用第 2–3 节的专用配置。先核对启用列表和冲突，确认参与整合的 Mod 符合目标。需要加别的 Mod 时用同一 Profile、重新读取内容版本，逐个完成第 3 节。下面按普通 PAK/ZIP 输入演示；先处理特殊目录包、冲突、未验证缓存或缺失依赖。
 
 ```powershell
 $Profiles = (Invoke-Mint profiles list --game-id $Game --page-size 100).result
@@ -181,7 +184,7 @@ $Request = @{
 }
 ```
 
-确认本次输入后才提交：
+核对输入后提交：
 
 ```powershell
 $PackKey = New-MintKey
@@ -192,10 +195,20 @@ if ($Pack.state -ne 'succeeded') { throw '整合任务未成功' }
 $Pack.result.outputs | Where-Object role -eq 'mod-pak' | Format-List role,targetRelativePath,artifact
 ```
 
-`artifact.digest`、`size`、`verified` 是托管成品证据。`targetRelativePath` 是**计划部署的相对位置**，不是已在游戏目录生成文件。`mods export-artifact` 导出的是单个已缓存 Mod，不导出整合任务。到此停止；本指南不执行 `install apply`，不给他人分发包含第三方内容的整合包。
+`artifact.digest`、`size`、`verified` 是托管成品证据。`targetRelativePath` 是**计划部署的相对位置**，不是已在游戏目录生成文件。`mods export-artifact` 导出的是单个已缓存 Mod，不导出整合任务。只要整合产物就到这里；不给他人分发包含第三方内容的整合包。
+
+## 6. 部署并启动隔离实例
+
+用户要求进游戏实测时，直接执行与目标有关的步骤。已有隔离任务时沿用原 `$Data`、Profile 和任务 ID。以下命令名按 MintCat 1.0.0；参数和审批以本机 `--help` 和实际返回为准。
+
+1. **核对副本。** `--data-dir` 只隔离 MintCat 数据，不能隔离游戏安装或存档。核实测试副本的真实根目录、可写文件与常用安装不共享、存档位置和云同步影响。用 `games list` 查已登记的 `rootPath`；未登记时按第 2 节的 `games register` 指定副本路径和匹配的 `variantId`，用专用 Profile。不要默认选第一个 Steam 目录。
+2. **核对输入。** 自制包先 `./modkit.cmd verify <ID>`。未导入时用 `mods importLocal`，参数为 `--profile-id`、`--remote-game-key drg`、`--input-kind file`、`--expected-content-revision` 和本次写入的 `--idempotency-key`。此版本没有直接传文件路径的参数。如需人工选文件，提供原任务和确切的 PAK 路径。按第 5 节核对启用项、冲突、输入与版本；不要求先单独运行 `mods pack`。
+3. **计划与执行。** 用 `install plan` 指定测试 `installationId`、`gameId`、`profileId`、当前 `revision`、`contentRevision` 和 `options`。核对写入目标和变更范围，满足工具审批条件后，用对应的 `--plan-id`、`--plan-hash`、`--approval-ref` 及新的幂等键执行 `install apply`。核实任务成功、`install receipts --installation-id $InstallId` 和落盘文件，不能仅凭计划判断部署成功。
+4. **运行与回滚。** 通过能明确指向测试副本的启动方式启动或重启 DRG，核对实际进程路径和存档归属。若启动器重定向到常用安装，不在该实例继续测试。默认单机，按 [drg-test](../../.agents/skills/drg-test/SKILL.md) 进入指定场景，记录实测结果和日志。只操作本次实例，按安装回执回滚本次部署，保留原整合包和常用档。
 
 ## 出错时
 
 - 记录请求参数、`--idempotency-key` 和 job ID。只有同一请求丢失回包才原样复用同一键；参数或版本变更应重新审阅并换新键。超时不代表取消，用 `Invoke-Mint jobs get --job-id $PackId` 或再次 `jobs wait` 跟踪原任务，按实际阶段换成 `$AddId` 或 `$DownloadId`。
-- `awaiting-approval` / `ACTION_REQUIRED`：停下，让用户检查具体文件、来源和风险。不能把 `--yes` 当作授权；不要自动确认外部下载或安装。失败后条目可能仍在，先 `mods get` 和 `profiles content-state`，不要反复添加。
+- `awaiting-approval` / `ACTION_REQUIRED`：用原 `jobId` 查 `jobs watch`，据 `actionId` 查 `actions get`。只请用户处理工具要求的具体动作，说明目标、文件和风险；`--yes` 不能替代审批。完成后续查原任务。失败后先查 `mods get` 和 `profiles content-state`，不要反复添加。
+- 游戏占用：核实进程路径及归属。工具拒绝登记或部署时只暂停受影响的操作，不强退其他会话。并行继续不冲突的分析、核包和日志排查；说明实际错误与恢复条件，不要求重新确认整项测试。
 - 版本过期、配置繁忙、恢复中：停止写入，重新读取 Profile 的 `revision`、`contentRevision` 和设置的 `revision`，不要混用或手改数据库。守护进程连接异常先检查 `Invoke-Mint environment` 和 `Invoke-Mint doctor`。

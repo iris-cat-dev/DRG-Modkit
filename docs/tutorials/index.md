@@ -1,6 +1,6 @@
 # DRG 蓝图 Mod 实战索引
 
-AI 接到新委托先执行 [需求评估](../../.agents/skills/drg-requirements/SKILL.md)。遇到非正式叫法用 [Wiki 检索](../../.agents/skills/drg-wiki/SKILL.md) 辅助提问，等玩家确认目标和验收标准再选下面的路线。
+目标明确时直接选择下方路线。非正式叫法可用 [Wiki 检索](../../.agents/skills/drg-wiki/SKILL.md) 辅助辨认，仍有关键歧义时参考 [需求判断](../../.agents/skills/drg-requirements/SKILL.md)。
 
 **按要改变的行为选一页。** 这些是 UE 4.27.2 的实现路线和验收方法，不是预装的武器、怪物或地图生成器。先用独立工程跑通一个入口，再在自己的包根做一个可验证的改动。以下示例的 `MyMod`、`Pulse`、`Slate` 都是示例名，须替换成独立且稳定的名字。
 

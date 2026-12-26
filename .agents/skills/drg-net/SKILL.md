@@ -5,7 +5,7 @@ description: DRG 职业技能、额外工具、输入、网络所有权、RPC、
 
 # 把请求、裁决和呈现拆开
 
-新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。「联机能用」要分清谁装、谁触发、谁看到、谁受到实际影响。
+「联机能用」要分清谁装、谁触发、谁看到、谁受到实际影响。
 
 先读[技能与多人](../../../docs/tutorials/技能与多人.md)，用 `./modkit.cmd sdk GetCharacterIDFromCharacter`、`./modkit.cmd sdk OnEnemySpawned` 定位实际入口。列一张对象表，写 Spawn 端、Owner、相关性、状态写入者、销毁条件。仅本地显示的功能不强加网络同步。
 

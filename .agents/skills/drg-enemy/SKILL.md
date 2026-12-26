@@ -5,7 +5,7 @@ description: 新敌人、Boss、敌人技能、受击体、冻结弱点、自然
 
 # 先孤立验证一只敌人
 
-新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。用 `drg-wiki` 和出现地点、外形、攻击动作区分虫子外号对应的种类及变体。
+用出现地点、外形、攻击动作区分虫子外号对应的种类及变体，必要时查 `drg-wiki`。
 
 读[怪物实战](../../../docs/tutorials/怪物.md)，用 `./modkit.cmd sdk EnemyDescriptor` 和 `./modkit.cmd sdk SpawnEnemy` 查声明。确认可用骨架、动作、当版原生敌人父类、目标生态和授权范围。没有模型时只验证玩法，别把代理外观当成迁移完成。
 

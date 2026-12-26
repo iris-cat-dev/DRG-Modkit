@@ -2,27 +2,27 @@
 
 默认中文。在含 `FSD.uproject` 的根目录执行 PowerShell。
 
-## 第 0 阶段：先问用户，确认后才开工（必做）
+## 默认直接做
 
-每项新委托、修复、范围变更都先读 [drg-requirements](.agents/skills/drg-requirements/SKILL.md)，即使用户直接点了其他技能。**首次回复必须提出具体问题，等用户回答，不能问完就做。** 每轮 1–3 问，没说清就继续问。信息已全也要复述目标、边界、风险、交付和可观察的验收标准，问「按这版开工吗？」。必须收到用户对当前完整版本的明确同意；「你看着办」、部分回答或带修改的同意不能跳过确认。
+目标明确就执行，沿用对话中已有的决定和限制。用户说「开工」「你定」或补充条件时，按最新要求继续，不重发方案索要同意。用户明确要求先讨论、只分析或不启动时，按其边界做。
 
-昵称、错别字、简称和外观描述不等于唯一对象。先用 [drg-wiki](.agents/skills/drg-wiki/SKILL.md) 辅助辨认，再用玩家熟悉的职业、装备位置、动作或截图让用户确认。不要问用户要类名或包路径，不能按搜索首条拍板。
+先查对话、清单、代码和本机环境。能推定的低风险细节选可逆默认值；只在缺失信息会改变目标、验收结果或带来未授权的实际影响时，集中问必要的问题，继续做不受影响的部分。对象不明时参考 [需求判断](.agents/skills/drg-requirements/SKILL.md) 和 [Wiki](.agents/skills/drg-wiki/SKILL.md)，不用玩家提供类名或路径。
 
-确认前只允许阅读已有资料、查公开 Wiki 和提问，不得写入、生成、启动 UE 或打包。确认后才进入下列流程；同一范围内不因切换技能重复问。只解释已有事实或用法不算开发委托。
+先验证决定成败的核心行为，再扩展对照。实机问题要在指定场景取证；模拟值、诊断包和编辑器结果不能替代目标。汇报先说拿到了什么、缺什么，避免用过程清单淹没结论。
 
 ## 按任务读取技能
 
-按需读 `.agents/skills/<名称>/SKILL.md`；无需插件也可 `./modkit.cmd skills` 列目录，`./modkit.cmd skills drg-requirements` 输出全文。需求确认后，先查已有 `Mods/*.json`，再取证、实现、核包与复测。不要把示例问候当成玩法实现。命令用法和示例见[开发手册](docs/README.md)。
+直接选与当前任务相关的技能，不逐项走表。`./modkit.cmd skills` 列目录，`./modkit.cmd skills drg-test` 输出单篇。开发 Mod 时先查现有 `Mods/*.json`；命令用法见[开发手册](docs/README.md)。
 
 | 阶段 | 任务与技能 |
 |---|---|
-| 确认 | [需求评估与确认](.agents/skills/drg-requirements/SKILL.md) · [外号、译名和 Wiki](.agents/skills/drg-wiki/SKILL.md) |
+| 需要澄清时 | [需求与验收](.agents/skills/drg-requirements/SKILL.md) · [外号、译名和 Wiki](.agents/skills/drg-wiki/SKILL.md) |
 | 环境 | [接手工程、首包与交接](.agents/skills/drg-start/SKILL.md) |
 | 取证 | [资产、字节码和依赖](.agents/skills/drg-analyze/SKILL.md) · [网格与动画](.agents/skills/drg-mesh/SKILL.md) · [材质](.agents/skills/drg-material/SKILL.md) |
 | 实现 | [UE C++、Commandlet 与蓝图](.agents/skills/drg-blueprint/SKILL.md) · [虚拟资产与硬引用](.agents/skills/drg-virtual/SKILL.md) |
 | 玩法 | [武器与配装](.agents/skills/drg-weapon/SKILL.md) · [敌人与刷怪](.agents/skills/drg-enemy/SKILL.md) · [地图与生态区](.agents/skills/drg-biome/SKILL.md) · [技能、输入、伤害和联机](.agents/skills/drg-net/SKILL.md) |
 | 表现 | [HUD、结算和语言](.agents/skills/drg-ui/SKILL.md) · [Mod Hub、H 菜单与偏好存档](.agents/skills/drg-modhub/SKILL.md) · [特效](.agents/skills/drg-fx/SKILL.md) · [音效](.agents/skills/drg-audio/SKILL.md) |
-| 交付 | [清单、Cook 与核包](.agents/skills/drg-pack/SKILL.md) · [MintCat 搜索、导出与集成](.agents/skills/drg-mintcat/SKILL.md) · [回归与实机验收](.agents/skills/drg-test/SKILL.md) |
+| 交付 | [清单、Cook 与核包](.agents/skills/drg-pack/SKILL.md) · [MintCat 整合与部署](.agents/skills/drg-mintcat/SKILL.md) · [回归与实机验收](.agents/skills/drg-test/SKILL.md) |
 
 ## 维护入口
 
@@ -33,7 +33,7 @@
 ## 开发约束
 
 - 唯一工程名 `FSD`，Windows UE 4.27.2。`Source/FSD`、`FSDEngine` 用于反射，不等于零售实现。`Plugins/DRGModkit` 只在编辑器执行。零售玩法要落在蓝图、数据及真实游戏已有类型上。
-- 确认后开发先 `doctor`。CLI 输出和日志判断失败；不并行写同一工程。改 C++ 要 `compile`，随后重生成再 Cook。手改用 `manual`，禁止为通过检查删除未知资产或 `.lock`。默认不修改游戏目录、存档或自动安装。
-- 搜索、下载、封包与部署分开授权。只搜不能自动下载，下载或打包不能自动安装。使用 [MintCat CLI](docs/reference/MintCat-CLI.md) 时明确数据目录、游戏、Profile 和来源；不把第三方缓存混入交接包。
+- 首次用 UE 构建或环境变化时运行 `doctor`，改 C++ 后 `compile`、重生成再 Cook。手改用 `manual`。只读调查和互不影响的工作可并行；同一工程占用 `Editor.lock` 的命令串行，不删锁或未知资产绕过检查。
+- 按请求的最终目标执行必要步骤，不逐步索要授权。只搜不下载，只出包不部署。**用户要求实机测试时，可直接准备隔离环境、部署测试包、启动或重启本次测试实例、进任务取证并回滚**。按 [MintCat 手册](docs/reference/MintCat-CLI.md) 核对实际安装目录、Profile 和存档隔离；默认单机，不动常用档、现有整合包或其他实例。工具要求人工操作时只交接该步，不替用户审批。
 - 零售 `analyze` 与编辑器 `inspect` 分开。`Saved` 中的零售报告、虚拟声明、私有素材和本机 `.env` 均不得发布。游戏同路径覆盖不会合并，列明每个覆盖和版本风险。
-- 每次发布给出改动入口、命令、成品、SHA-256、实测和未测范围。`test` 测模板；业务功能另做定向验收。仅 SDK 成功不能声称实机、多人、画面或音效通过。
+- 发布时给出成品、SHA-256、必要的复验命令和未测范围。`test` 测模板；业务功能另做定向验收。仅 SDK 成功不能声称实机、多人、画面或音效通过。
