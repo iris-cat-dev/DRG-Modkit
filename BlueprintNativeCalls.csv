@@ -1,0 +1,8 @@
+Module,Class,Function
+FSD,DamageFunctionLibrary,IsNukeDeath
+FSD,DamageFunctionLibrary,GetDamageImpulse
+FSD,GameFunctionLibrary,GetNumPlayers
+FSD,GameFunctionLibrary,GetTopWindow
+FSD,PlayerCharacterFunctionLibrary,GetLocalCameraLocation
+FSD,PlayerCharacterFunctionLibrary,GetNearestPlayer
+FSD,OverclockFunctionLibrary,GetSortedOverclocks

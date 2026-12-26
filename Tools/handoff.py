@@ -1,0 +1,48 @@
+"""Build a portable template, never zip the working directory wholesale."""
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+
+from engine import DIST, ROOT, WORK, read_json
+from mod import Mod, sha256
+from pack import verify
+
+
+def template_files():
+    for name in ('README.md', 'AGENTS.md', 'CLAUDE.md', '.gitignore', 'FSD.uproject',
+                 'BlueprintNativeCalls.csv', 'modkit.cmd', 'Start.cmd', 'Content/.gitkeep',
+                 'Mods/HelloMiner.json', 'dist/HelloMiner.pak', 'dist/HelloMiner.manifest.json',
+                 'Mods/HubMiner.json', 'dist/HubMiner.pak', 'dist/HubMiner.manifest.json',
+                 'Examples/Virtual.json', 'Tools/UAssetStudio.Cli.exe',
+                 'Tools/repak/repak.exe', 'Tools/repak/LICENSE-MIT'):
+        yield ROOT / name
+    yield from (ROOT / 'Config').glob('Default*.ini')
+    yield from (ROOT / 'Tools').glob('*.py')
+    for folder in ('docs', '.agents/skills', '.claude/skills'):
+        yield from (ROOT / folder).rglob('*.md')
+    plugins = list((ROOT / 'Plugins').rglob('*.uplugin'))
+    yield from plugins
+    for folder in [ROOT] + [p.parent for p in plugins]:
+        for file in (folder / 'Source').rglob('*'):
+            if file.suffix in ('.cs', '.cpp', '.h', '.inl'):
+                yield file
+        manifest = folder / 'Binaries/Win64/UE4Editor.modules'
+        yield manifest
+        for dll in read_json(manifest)['Modules'].values():
+            yield manifest.parent / dll
+
+
+def handoff():
+    for name, with_hub in (('HelloMiner', False), ('HubMiner', True)):
+        sample = Mod(name)
+        if not sample.starter or sample.hub != with_hub:
+            raise ValueError('交接包需要普通 HelloMiner 和带 Mod Hub 的 HubMiner 两个 starter。')
+        verify(sample)
+    temp = WORK / 'DRG-Modkit.zip'
+    dest = DIST / temp.name
+    with ZipFile(temp, 'w', compression=ZIP_DEFLATED) as archive:
+        for path in sorted(template_files()):
+            if path.is_symlink() or ROOT not in path.resolve().parents:
+                raise ValueError('拒绝打包外部链接：' + str(path))
+            archive.write(path, Path('DRG-Modkit') / path.relative_to(ROOT))
+    temp.replace(dest)
+    print('模板：{}\nSHA-256 {}'.format(dest, sha256(dest)))

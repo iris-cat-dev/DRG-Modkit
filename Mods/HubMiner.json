@@ -1,0 +1,10 @@
+{
+  "generator": "starter",
+  "entry": "InitSpacerig",
+  "message": "Rock and Stone!",
+  "hub": {
+    "title": "矿工问候",
+    "author": "DRG Modkit",
+    "version": "1.0.0"
+  }
+}

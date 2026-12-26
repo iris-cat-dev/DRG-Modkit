@@ -1,0 +1,14 @@
+using UnrealBuildTool;
+
+public class DRGModkitEditor : ModuleRules
+{
+    public DRGModkitEditor(ReadOnlyTargetRules Target) : base(Target)
+    {
+        PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        PrivateDependencyModuleNames.AddRange(new[] {
+            "Core", "CoreUObject", "Engine", "Json", "UnrealEd", "AssetRegistry",
+            "Kismet", "KismetCompiler", "BlueprintGraph", "UMG", "UMGEditor", "Slate", "SlateCore",
+            "RawMesh", "RenderCore", "RHI", "InputCore", "SlateNullRenderer", "SlateRHIRenderer"
+        });
+    }
+}

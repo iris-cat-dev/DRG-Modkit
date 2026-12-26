@@ -1,0 +1,8 @@
+{
+  "assets": [
+    {"path": "/Game/ModkitLab/SC_Demo", "class": "/Script/Engine.SoundCue"},
+    {"path": "/Game/ModkitLab/SM_Demo", "class": "/Script/Engine.StaticMesh"},
+    {"path": "/Game/ModkitLab/BP_Demo", "parent": "/Script/Engine.Actor"},
+    {"path": "/Game/ModkitLab/IDAT_Demo", "class": "/Script/FSD.ItemData"}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+    "FileVersion": 3,
+    "Version": 1,
+    "VersionName": "1.0",
+    "FriendlyName": "DRG Modkit",
+    "Description": "Editor-only Blueprint generation tools for DRG mods.",
+    "Category": "Editor",
+    "CanContainContent": false,
+    "Modules": [
+        { "Name": "DRGModkitEditor", "Type": "Editor", "LoadingPhase": "Default" }
+    ]
+}

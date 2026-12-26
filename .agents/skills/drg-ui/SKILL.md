@@ -1,0 +1,17 @@
+---
+name: drg-ui
+description: DRG UMG、HUD、结算统计、提示、输入遮挡、FText、Polyglot 多语言与切换语言不刷新时使用。
+---
+
+# 本地显示，不把 UI 当作权威状态
+
+新任务先按 [drg-requirements](../drg-requirements/SKILL.md) 提问并等待用户确认。让玩家描述打开方式、哪一屏哪一块、显示给谁；可用截图定位，不要求控件名。
+
+需求是社区 Mod Hub 的内嵌设置页时，转 [drg-modhub](../drg-modhub/SKILL.md)。页面由 Hub 挂载，不要像 HUD 一样自行 AddToViewport 或抢输入。
+
+先读 `docs/实战/HUD与结算.md` 或 `docs/实战/多语言.md`。`./modkit.cmd inspect /Game/HelloMiner/WBP_Greeting` 用于核对本机控件层级和文本；原版控件要用 `analyze`，不能假定有编辑器源码。
+
+1. 计数用权威事件，真实伤害以实际扣除的敌方生命为准。过杀、护盾、友伤、无归属分别测。每局用 PlayerId 关联，不按昵称或卡片顺序；明确跨图保留和下一局重置点。防止重复刷新重复插入。
+2. 等有效本地控制器，跳过专服，创建一次，在退出、拥有者变化或超时时清理。检查锚点、长文本缩放、DPI、HitTestInvisible 和焦点。用不同分辨率实际观察，不能从字节码断言布局。
+3. starter 的 `AsCultureInvariant` 是固定问候，不是多语言实现。需本地化时自建 FText，固定命名空间、键和源文，同字段名按外层对象区分。UTF-8 表逐列检查空值、重复键与数组重排。空间站和直接进洞都要注册；消费 `PolyglotDataToText` 纯节点返回值，不能转成 FString 再写回。别覆盖全局 locres。
+4. 验收同名矿工、排序变化、零值、下一局；保持界面打开切语言并切回，测无译文回退、房主/客机不同语言和直接进洞，保留截图及对应包指纹。
