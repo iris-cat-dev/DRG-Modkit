@@ -65,3 +65,10 @@
 编辑器 C++ 在 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`：`Blueprint/DRGStarterCommandlet.*` 负责普通入口生成与验证，`Common/DRGGraph.*` 提供共用建图工具（`#include "Common/DRGGraph.h"`）。Hub 设置放 `ModHub/`，原生面板放 `Hud/`，语言切换放 `Locale/`，观测与事件采集放 `Watch/`，退场演练放 `Lifecycle/`，双端探针放 `Peer/`，音效与静态网格导入放 `Media/`，编辑器分析放 `Inspect/`，虚拟声明放 `Virtual/`。修改 C++ 后先 `compile`，再重新生成相关资产；为新行为补上[回归与实机验收](reference/自动化测试.md)。
 
 文档按读者任务维护：首次操作放 `getting-started/`，制作流程放 `guides/`，命令细节、证据与排错放 `reference/`，玩法路线放 `tutorials/`。新增文章在本页登记；若影响 AI 协作，同时更新 [AGENTS.md](../AGENTS.md) 和相应项目技能。
+
+<!-- modkit:local -->
+## 本地实战记录
+
+- [Enemy Wave Timer：蓝图读取虫潮剩余时间](实战/EnemyWaveTimer-蓝图内存读取.md) · 两路秒数的来源、蓝图内存读取、房主同步和退场复核。
+- [SteamHelper：蓝图读取指定玩家的网络身份](实战/SteamHelper-蓝图读取网络身份.md) · 资产标签导出、客机发送缓存为空的原因、Cook 后双端验证与 Steam 离线对照。
+- [蓝图 HTTP：AI 对话、翻译与在线查询](实战/蓝图HTTP与AI接入.md) · 零售版 POST 能力边界、DX11 / DX12 图片回读对照、网页输入与第三方 API 接入方案。
