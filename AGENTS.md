@@ -27,7 +27,7 @@
 ## 维护入口
 
 - `Tools/modkit.py` 负责命令解析与调度。`Tools/commands/` 放检索、Wiki 和编辑器操作，`Tools/core/` 管工程路径、UE、清单和 PAK 约定，`Tools/analysis/` 管资产与接口分析，`Tools/packaging/` 管构建、验包和交接。
-- 编辑器实现位于 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`。共用建图工具放 `Common/`，普通入口放 `Blueprint/`，社区设置页放 `ModHub/`，检查与虚拟声明分别放 `Inspect/`、`Virtual/`。
+- 编辑器实现位于 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`。共用建图工具放 `Common/`，普通入口放 `Blueprint/`，社区设置页放 `ModHub/`，只读观测与事件采集放 `Watch/`，双端探针放 `Peer/`，自有音效和静态模型导入放 `Media/`，检查与虚拟声明分别放 `Inspect/`、`Virtual/`。
 - 变更工具布局时，同步维护 `Tools/packaging/handoff.py` 的交接清单和 `Tools/tests/` 中的隔离回归。`Mods/` 放可构建的清单，`Examples/` 放独立练习输入。
 
 ## 开发约束

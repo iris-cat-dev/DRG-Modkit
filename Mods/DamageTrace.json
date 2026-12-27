@@ -1,0 +1,8 @@
+{
+  "generator": "watch",
+  "entry": "InitCave",
+  "target": "/Script/Engine.Pawn",
+  "member": "CustomTimeDilation",
+  "event": "OnTakeAnyDamage",
+  "capture": true
+}

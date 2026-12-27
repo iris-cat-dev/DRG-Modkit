@@ -15,6 +15,17 @@
 /Content/HubMiner/BP_HubBridge.uasset
 /Content/HubMiner/SG_Preferences.uasset
 /Content/HubMiner/WBP_HubSettings.uasset
+/Content/HealthWatch/InitCave.uasset
+/Content/HealthWatch/InitSpacerig.uasset
+/Content/HealthWatch/WBP_Watch.uasset
+/Content/DamageTrace/InitCave.uasset
+/Content/DamageTrace/InitSpacerig.uasset
+/Content/DamageTrace/WBP_Watch.uasset
+/Content/DamageTrace/SG_WatchEvents.uasset
+/Content/PeerProbe/InitCave.uasset
+/Content/PeerProbe/InitSpacerig.uasset
+/Content/PeerProbe/BP_PeerBeacon.uasset
+/Content/PeerProbe/SG_PeerRecord.uasset
 /Content/_ModHub/IHubMod.uasset
 /Content/_ModHub/IHubPageWidget.uasset
 /Content/Developers/

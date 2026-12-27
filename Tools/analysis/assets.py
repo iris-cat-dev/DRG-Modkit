@@ -93,9 +93,10 @@ def declaration_from_pak(package, pak):
     return spec
 
 
-def extract(pak, package, folder):
+def extract(pak, package, folder, names=None):
     stem = package_file(package)
-    names = set(repak('list', pak))
+    if names is None:
+        names = set(repak('list', pak))
     main = next((ext for ext in ('.uasset', '.umap') if stem + ext in names), None)
     if not main:
         raise ValueError('PAK 内找不到 {}，先用 catalog 核对路径和大小写。'.format(stem))

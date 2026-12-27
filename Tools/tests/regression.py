@@ -6,13 +6,14 @@ import subprocess
 import sys
 import tempfile
 
-from core.engine import ROOT, WORK
+from core.engine import WORK
 from core.mod import json_text
-from packaging.handoff import template_files
-from tests import require
+from tests import copy_sdk, require
 from tests.assets import inspect_assets
 from tests.entry import build_entry, switch_entry
 from tests.hub import hub_regression
+from tests.pipeline import capture_regression, data_regression, media_regression
+from tests.probes import patch_regression, probe_regression
 from tests.virtual import virtual_regression
 
 
@@ -23,13 +24,7 @@ def regression():
     print('测试证据：', evidence, flush=True)
     with tempfile.TemporaryDirectory(prefix='DRG QA ') as folder:
         sdk = Path(folder)
-        for source in template_files():
-            rel = source.relative_to(ROOT)
-            if rel.parts[0] in ('dist', 'docs', 'Source') or 'Source' in rel.parts or source.suffix == '.md':
-                continue
-            target = sdk / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, target)
+        copy_sdk(sdk)
         work = sdk / 'Saved/Modkit'
 
         def run(*args, reject=False):
@@ -45,18 +40,23 @@ def regression():
         try:
             run('doctor')
             run('run', 'SDKBlueprintSmoke', '-nullrhi')
+            media_regression(sdk, run)
+            data_regression(sdk, run)
+            capture_regression(sdk, run)
             pak, original = build_entry(sdk, run)
             inspect_assets(sdk, run, pak)
+            patch_regression(sdk, run, pak, original)
             switch_entry(sdk, run, pak, original)
             virtual_regression(sdk, run, pak, original)
             hub_regression(sdk, run)
+            probe_regression(sdk, run)
             results['passed'] = True
         except Exception as error:
             results['error'] = str(error)
             raise
         finally:
             (evidence / 'Results.json').write_text(json_text(results), encoding='utf-8')
-            for path in work.rglob('*.log'):
+            for path in (*work.rglob('*.log'), *work.glob('*/PeerTests/*/Results.json')):
                 dest = evidence / path.relative_to(work)
                 dest.parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(path, dest)

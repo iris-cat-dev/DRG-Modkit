@@ -1,12 +1,12 @@
 # DRG Modkit · 深岩银河蓝图 Mod 开发工具包
 
-在 **Windows x64 + UE 4.27.2** 上，用可编辑的 `FSD.uproject` 生成蓝图、分析资产、Cook 并制作玩家用的 PAK。可以自己操作，也可以让 AI 协作。构建示例和核包可离线完成，不需要其他作者的工程、API Key、pip、游戏或 MintCat。
+在 **Windows x64 + UE 4.27.2** 上，用可编辑的 `FSD.uproject` 生成蓝图、分析资产、Cook 并制作玩家用的 PAK。可以自己操作，也可以让 AI 协作。构建示例和核包可离线完成。
 
 [快速开始与排错](docs/getting-started/快速开始.md) · [文档导航与命令速查](docs/README.md) · [玩法实战](docs/tutorials/index.md)
 
 ## 三步跑通 HelloMiner
 
-**GitHub 开发版**（克隆或下载 ZIP）带预编译模块、工具和示例配方，不带 `dist/` 成品。**交接包**（`handoff` 生成的 `DRG-Modkit.zip`）另含两个示例 PAK 和核包记录，只试玩可直接做第 3 步。交接包不是个人 Mod 备份。
+**GitHub 开发版**（克隆或下载 ZIP）带预编译模块、工具和示例配方，另含两个示例 PAK 和核包记录，只试玩可直接做第 3 步。交接包不是个人 Mod 备份。
 
 1. **准备工程。** 解压到短路径，例如 `C:\DRGKit`。通过 Epic Games Launcher 安装 UE 4.27.2，保留 Win64 和内置 Python，不要用 UE5 转换。预编译模块匹配时无需 Visual Studio。
 2. **构建并核包。** 关闭该工程的 UE，双击 `Start.cmd`。看到 `Ready` 后取 `dist/HelloMiner.pak`。若中途停止，在工程根目录用 PowerShell 运行 `./modkit.cmd doctor`，按[常见问题](docs/getting-started/快速开始.md#常见问题)检查 `DRG_UE`、模块与日志。
@@ -26,6 +26,12 @@
 |---|---|---|
 | [Mods/HelloMiner.json](Mods/HelloMiner.json) | `./modkit.cmd build HelloMiner` | 普通空间站问候，见[蓝图生成](docs/guides/蓝图生成.md) |
 | [Mods/HubMiner.json](Mods/HubMiner.json) | `./modkit.cmd build HubMiner` | 带可选[社区 Mod Hub 设置页](docs/guides/ModHub.md)的问候。宿主另装，无宿主按默认值运行；试玩前先停用 HelloMiner |
+| 已 Cook 的本地资产 | `./modkit.cmd patch-fields /Game/WeaponsNTools/SupplyPod/ITM_SupplyDrop` | [改数值](docs/guides/打包.md#修改已-cook-的数值)或[换硬引用](docs/guides/打包.md#替换原版资产硬引用)，固定源指纹，重打并回读 |
+| DataTable | `./modkit.cmd table-export /Game/GameElements/Schematics/DT_SchematicPricingTable --out prices.csv` | [按行名和列路径批改](docs/guides/打包.md#datatable-批量编辑)，填 `after` 后 `new-table` |
+| 自有 WAV、静态 FBX / OBJ | `./modkit.cmd new-media MyAssets --audio shot.wav --model mag.obj` | [导入音效与静态模型](docs/guides/打包.md#导入音效与静态模型)，可单独导入，`build MyAssets` 生成资源包 |
+| [Mods/HealthWatch.json](Mods/HealthWatch.json) | `./modkit.cmd build HealthWatch` | [只读 HUD](docs/guides/蓝图生成.md#运行时观测) 观察本地生命和事件次数；`watch-preview HealthWatch` 只渲染 SDK 预览 |
+| [Mods/DamageTrace.json](Mods/DamageTrace.json) | `./modkit.cmd build DamageTrace` | [逐事件采集](docs/guides/蓝图生成.md#逐事件采集)目标、瞬时读数和参数，用 `event-read` 读出 JSON |
+| [Mods/PeerProbe.json](Mods/PeerProbe.json) | `./modkit.cmd build PeerProbe` 后 `./modkit.cmd peer-test PeerProbe` | [双端验证](docs/reference/自动化测试.md#双端复制验证)：两个隔离 UE 进程测试迟加入，`peer-check` 另核两端记录 |
 | [Examples/Virtual.json](Examples/Virtual.json) | `./modkit.cmd virtual Examples/Virtual.json` | 本地[虚拟声明](docs/guides/虚拟资产.md)，不是可构建的 Mod，不随 PAK 发布 |
 
 `Mods/` 放可运行的构建配方。要做自己的 Mod，见[新建进洞提醒](docs/getting-started/快速开始.md#换成自己的进洞提醒)；手改蓝图前先按[打包手册](docs/guides/打包.md)切到 `manual`。

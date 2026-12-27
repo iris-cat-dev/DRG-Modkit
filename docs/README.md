@@ -13,6 +13,12 @@
 | 生成问候、编写自己的蓝图逻辑 | `generate HelloMiner`、`compile`、`run 自有命令名 -nullrhi` | [蓝图生成、Flow 与 Commandlet](guides/蓝图生成.md) |
 | 做可选的社区 H 菜单设置页 | `build HubMiner`、`hub-preview HubMiner`、`hub-check --pak "本地整合包路径"` | [Mod Hub 接入、版本与存档](guides/ModHub.md) |
 | 从生成切换到手改，检查依赖、Cook、核包 | `refs HelloMiner`、`pack HelloMiner`、`verify HelloMiner` | [打包清单与排错](guides/打包.md) |
+| 从已 Cook 的包修改数值而不改原件 | `patch-fields /Game/WeaponsNTools/SupplyPod/ITM_SupplyDrop`、`new-patch`、`build`、`verify` | [基线与整包回读](guides/打包.md#修改已-cook-的数值) |
+| 按行名批改一张或多张 DataTable | `table-export`、`new-table`、`build` | [表格导出与回读](guides/打包.md#datatable-批量编辑) |
+| 导入本地 WAV 与 FBX / OBJ，替换现有资产引用 | `new-media`、`new-patch --replace`、`build --target-pak` | [导入](guides/打包.md#导入音效与静态模型)与[硬引用替换](guides/打包.md#替换原版资产硬引用) |
+| 在游戏内看数值和委托次数 | `new-watch`、`build HealthWatch`、`watch-preview HealthWatch` | [运行时观测](guides/蓝图生成.md#运行时观测) |
+| 记录委托参数、时间和来源对象 | `new-watch --event … --capture`、`build DamageTrace`、`event-read` | [逐事件采集](guides/蓝图生成.md#逐事件采集) |
+| 检查复制、迟加入和两端一致性 | `new-peer`、`build PeerProbe`、`peer-test PeerProbe`、`peer-check` | [双端复制验证](reference/自动化测试.md#双端复制验证) |
 | 补齐 SDK 缺少的原版引用 | `virtual /Game/WeaponsNTools/AssaultRifle/WPN_AssaultRifle` | [虚拟资产的类型与边界](guides/虚拟资产.md) |
 | 查本地游戏包、蓝图字节码、骨架、材质和特效 | `catalog AssaultRifle/WPN_AssaultRifle`、`analyze /Game/WeaponsNTools/AssaultRifle/WPN_AssaultRifle --kms` | [游戏资产分析](reference/资产分析.md) |
 | 查看编辑器中的节点、控件、网格 LOD、材质与粒子 | `inspect /Engine/BasicShapes/Cube`、`inspect /Game/HelloMiner/InitSpacerig` | [编辑器分析](reference/编辑器分析.md) |
@@ -43,11 +49,11 @@
 |---|---|
 | 引擎查找、模块检查、进程与锁；配方校验；读写共用的 PAK 格式与 repak 调用 | `Tools/core/` 下的 `engine.py`、`mod.py`、`pak.py` |
 | 技能与 SDK 查询、Wiki、编辑器命令 | `Tools/commands/` 下的 `discovery.py`、`wiki.py`、`editor.py` |
-| Cooked 资产分析、Hub 宿主核对、UE 内引用采集 | `Tools/analysis/` 下的 `assets.py`、`hub.py`、`ue_refs.py` |
-| Cook、PAK、验包；交接包文件清单 | `Tools/packaging/pack.py`、`Tools/packaging/handoff.py`。新增工具包目录或二进制时同步更新 `template_files()`，用解压副本验证 |
-| 隔离工程和回归编排；分场景用例 | `Tools/tests/regression.py`；同目录的 `entry.py`、`assets.py`、`hub.py`、`virtual.py` |
+| Cooked 分析、Hub 核对、编辑器引用、双端比对和事件解码 | `Tools/analysis/` 下的 `assets.py`、`hub.py`、`ue_refs.py`、`peer.py`、`events.py` |
+| Cook、PAK、字段补丁、表格、引用替换与模板交接 | `Tools/packaging/` 下的 `pack.py`、`patch.py`、`tables.py`、`redirect.py`、`handoff.py`。新增工具包目录或二进制时同步更新 `template_files()`，用解压副本验证 |
+| 隔离工程和回归编排；分场景用例 | `Tools/tests/regression.py`；同目录的 `entry.py`、`assets.py`、`hub.py`、`virtual.py`、`probes.py`、`peer.py`、`pipeline.py` 与 UE 内运行的 `ue_data.py` |
 | 随附可执行文件与许可 | `Tools/bin/repak/`、`Tools/bin/UAssetStudio/`。更新时核对[工具来源、版本、SHA-256 与授权](reference/资产分析.md#3-工具来源) |
 
-编辑器 C++ 在 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`：`Blueprint/DRGStarterCommandlet.*` 负责普通入口生成与验证，`Common/DRGGraph.*` 提供共用建图工具（`#include "Common/DRGGraph.h"`）。Hub 相关逻辑放 `ModHub/`，编辑器分析放 `Inspect/`，虚拟声明放 `Virtual/`。修改 C++ 后先 `compile`，再重新生成相关资产；为新行为补上[回归与实机验收](reference/自动化测试.md)。
+编辑器 C++ 在 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`：`Blueprint/DRGStarterCommandlet.*` 负责普通入口生成与验证，`Common/DRGGraph.*` 提供共用建图工具（`#include "Common/DRGGraph.h"`）。Hub 逻辑放 `ModHub/`，观测与采集放 `Watch/`，双端探针放 `Peer/`，音效与静态网格导入放 `Media/`，编辑器分析放 `Inspect/`，虚拟声明放 `Virtual/`。修改 C++ 后先 `compile`，再重新生成相关资产；为新行为补上[回归与实机验收](reference/自动化测试.md)。
 
 文档按读者任务维护：首次操作放 `getting-started/`，制作流程放 `guides/`，命令细节、证据与排错放 `reference/`，玩法路线放 `tutorials/`。新增文章在本页登记；若影响 AI 协作，同时更新 [AGENTS.md](../AGENTS.md) 和相应项目技能。

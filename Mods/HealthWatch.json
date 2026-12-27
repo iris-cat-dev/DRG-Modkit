@@ -1,0 +1,7 @@
+{
+  "generator": "watch",
+  "entry": "InitCave",
+  "target": "/Script/FSD.HealthComponentBase",
+  "member": "GetHealth",
+  "event": "OnHealthChanged"
+}

@@ -12,6 +12,7 @@ def template_files():
                  'BlueprintNativeCalls.csv', 'modkit.cmd', 'Start.cmd', 'Content/.gitkeep',
                  'Mods/HelloMiner.json', 'dist/HelloMiner.pak', 'dist/HelloMiner.manifest.json',
                  'Mods/HubMiner.json', 'dist/HubMiner.pak', 'dist/HubMiner.manifest.json',
+                 'Mods/HealthWatch.json', 'Mods/PeerProbe.json', 'Mods/DamageTrace.json',
                  'Examples/Virtual.json'):
         yield ROOT / name
     yield from (ROOT / 'Config').glob('Default*.ini')

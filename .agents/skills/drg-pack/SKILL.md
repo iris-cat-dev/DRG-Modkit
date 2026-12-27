@@ -9,6 +9,10 @@ description: 编写 manual 清单、查资产依赖、Cook、制作或复核 V11
 
 读[打包手册](../../../docs/guides/打包.md)，清单规则查 `Tools/core/mod.py`，Cook 和验包查 `Tools/packaging/pack.py`，交接范围查 `Tools/packaging/handoff.py`。以下用 HelloMiner 举例，替换成实际 ID。输入只有已 Cook 的成品时不要伪装成可编辑源资产。
 
+只改已 Cook 的标量时走[指纹覆盖](../../../docs/guides/打包.md#修改已-cook-的数值)：`patch-fields /Game/...` 核对导出、类型、旧值及嵌套路径，`new-patch ID /Game/... --set '导出:属性=值'` 固定基线，再 `build ID`、`verify ID`。非原版源每一步读取基线都显式传同一个 `--pak`。不要把反序列化输出放进 Content，不得绕过源指纹或整包回读失败。
+
+批改 DataTable 先 `table-export /Game/... --out 本地.csv`，只填需要改的 `after`，再 `new-table ID 本地.csv`。换已序列化的对象硬引用用 `new-patch ID /Game/... --replace '导出:字段=/Game/.../A.A'`，核对原生类和同一导入的其他消费者。引用独立资源包时，建清单、构建均指定 `--target-pak`，两份 PAK 配套交付。详见[表格与替换](../../../docs/guides/打包.md#datatable-批量编辑)。
+
 1. 先列三栏：自己的资产 `assets`，包根外有意写入 `overrides`，仅供解析不发的 `declarations`。前者相对 `Content/<ID>`，另两者相对 `Content`；不用扩展名。关键跨包关系写到 `imports`，两端都相对 `Content`。同一包不能既发布又声明。逐项说明覆盖原因和冲突。
 2. 保存编辑器资产，关闭编辑器；`./modkit.cmd refs HelloMiner` 读 `Saved/Modkit/HelloMiner/References.json`。对每条未分类 `/Game/` 引用判断自制还是原生；查动态字符串和软类路径。无引用不等于能删。修正清单后再 Cook。自制依赖还要检查其依赖。
 3. 需要更新 starter 运行 `./modkit.cmd build HelloMiner`；保留已有资产用 `./modkit.cmd pack HelloMiner`。任一步失败停下，读 `Generate.log`、`Verify.log` 或 `Cook.log` 首条根因，不把 dist 的旧包当作本次产物。`-SkipHardReferences` 不追齐资产，不额外加 `-SkipSoftReferences`。不能全局移除 NeverCook、打包整个 Content 或改用编辑器文件补洞。

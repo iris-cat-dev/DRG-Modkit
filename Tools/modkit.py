@@ -2,13 +2,14 @@
 import argparse
 import subprocess
 import sys
+from pathlib import Path
 
 from analysis.assets import analyze, catalog
 from analysis.hub import check_hub
 from commands.discovery import lookup, skills
 from commands.editor import hub_preview, inspect_asset, references, virtual
-from core.engine import WORK, check_modules, commandlet, compile_editor, doctor, engine_dir, exclusive
-from core.mod import ENTRIES, Mod, create
+from core.engine import ROOT, WORK, check_modules, commandlet, compile_editor, doctor, engine_dir, exclusive
+from core.mod import ENTRIES, GENERATORS, Mod, check_probe, check_starter, json_text, media_assets, write_recipe
 from packaging.handoff import handoff
 from packaging.pack import package, verify
 
@@ -32,13 +33,61 @@ def parse():
     new.add_argument('--title', help='Mod Hub 标题，默认使用 ID')
     new.add_argument('--author', help='Mod Hub 作者，默认 Local')
     new.add_argument('--version', help='Mod Hub 版本，默认 1.0.0')
-    for task, help_text in [('generate', '生成并重载验证 starter 蓝图，不打包'),
+    for task, help_text in [('new-watch', '新建游戏内只读数值与事件面板'),
+                            ('new-peer', '新建双端复制验证探针')]:
+        probe = commands.add_parser(task, help=help_text)
+        probe.add_argument('id')
+        probe.add_argument('--entry', choices=ENTRIES, default='InitCave')
+        if task == 'new-watch':
+            probe.add_argument('target', help='原生 Actor 或组件类，例如 /Script/Engine.GameStateBase')
+            probe.add_argument('member', help='蓝图可读的数值属性或无参纯函数')
+            probe.add_argument('--event', help='同时计数的 BlueprintAssignable 多播委托')
+            probe.add_argument('--capture', action='store_true', help='逐事件记录读数与参数，需 --event')
+    events = commands.add_parser('event-read', help='解码 watch 采集的 SaveGame，输出 JSON')
+    events.add_argument('id')
+    events.add_argument('slot', type=Path)
+    events.add_argument('--out', type=Path, help='保存到新的 JSON 文件，默认打印')
+    media = commands.add_parser('new-media', help='从本地 WAV 或静态 FBX/OBJ 创建导入清单')
+    media.add_argument('id')
+    media.add_argument('--audio', type=Path, help='16 位 PCM WAV，生成 Wave 和 Cue')
+    media.add_argument('--model', type=Path, help='静态 FBX 或 OBJ，生成 StaticMesh')
+    peers = commands.add_parser('peer-check', help='比对同一局探针留下的两份 SaveGame')
+    peers.add_argument('id')
+    peers.add_argument('host', type=Path)
+    peers.add_argument('client', type=Path)
+    commands.add_parser('peer-test', help='隔离 SDK 两进程回环，验证 peer 蓝图复制，不启动零售游戏').add_argument('id')
+    tables = commands.add_parser('table-export', help='将一个或多个已 Cook DataTable 的可编辑单元格导出为 CSV')
+    tables.add_argument('packages', nargs='+', help='/Game/包名')
+    tables.add_argument('--out', type=Path, required=True)
+    batch = commands.add_parser('new-table', help='从已填写 after 的 CSV 创建批量修改配方')
+    batch.add_argument('id')
+    batch.add_argument('csv', type=Path)
+    for sub in (tables, batch):
+        sub.add_argument('--pak', help='本地源 PAK，默认使用原版')
+    for task, help_text in [('patch-fields', '枚举可修改的 Cook 标量、表格和资产引用'),
+                            ('new-patch', '读取基线并创建带指纹的属性覆盖清单')]:
+        patch = commands.add_parser(task, help=help_text)
+        if task == 'new-patch':
+            patch.add_argument('id')
+            patch.add_argument('--set', dest='edits', action='append', default=[],
+                               help='导出:属性路径=JSON值，可重复')
+            patch.add_argument('--replace', dest='redirects', action='append', default=[],
+                               help='导出:属性路径=/Game/新包.对象，可重复，要求资产同类')
+            patch.add_argument('--target-pak', help='从另一份 PAK 校验替换目标，需要同时启用该包')
+        patch.add_argument('package', help='/Game/包名，不含后缀')
+        patch.add_argument('--pak', help='本地源 PAK，默认使用原版')
+    for task, help_text in [('generate', '按配方生成或导入编辑器资产并重载验证，不打包'),
+                            ('watch-preview', '渲染已生成的运行时读数面板'),
                             ('hub-preview', '用本机 GPU 渲染已生成的社区 Mod Hub 示例设置页'),
                             ('refs', '用 UE 查询发布资产的依赖与引用者'),
                             ('build', '按清单生成、验证、Cook 并发布'),
                             ('pack', '对已有资产验证并打包，不重新生成'),
                             ('verify', '离线核对 PAK、清单和 SHA-256')]:
-        commands.add_parser(task, help=help_text).add_argument('id')
+        sub = commands.add_parser(task, help=help_text)
+        sub.add_argument('id')
+        if task in ('build', 'pack'):
+            sub.add_argument('--pak', help='仅 patch：指定源 PAK，默认使用原版')
+            sub.add_argument('--target-pak', help='仅对象替换：包含目标资产的独立 PAK')
     commands.add_parser('test', help='在临时独立工程运行 UE、Cook、PAK 和资产回归')
     commands.add_parser('inspect', help='深度分析本地编辑器资产').add_argument('path')
     mirrors = commands.add_parser('virtual', help='从游戏包或 JSON 创建 SDK 虚拟声明并重载验证')
@@ -75,14 +124,59 @@ def main():
     if task == 'hub-check':
         return check_hub(args.pak)
     if task == 'new':
-        hub = None
+        recipe = {'generator': 'starter', 'entry': args.entry, 'message': args.message}
         if args.modhub:
-            hub = {'title': args.id if args.title is None else args.title,
-                   'author': 'Local' if args.author is None else args.author,
-                   'version': '1.0.0' if args.version is None else args.version}
+            recipe['hub'] = {'title': args.id if args.title is None else args.title,
+                             'author': 'Local' if args.author is None else args.author,
+                             'version': '1.0.0' if args.version is None else args.version}
         elif any(value is not None for value in (args.title, args.author, args.version)):
             raise ValueError('--title、--author 和 --version 需要搭配 --modhub。')
-        return create(args.id, args.entry, args.message, hub)
+        check_starter(recipe)
+        return write_recipe(args.id, recipe)
+    if task in ('new-watch', 'new-peer'):
+        recipe = {'generator': task[4:], 'entry': args.entry}
+        if task == 'new-watch':
+            recipe.update(target=args.target, member=args.member)
+            if args.event is not None:
+                recipe['event'] = args.event
+            if args.capture:
+                recipe['capture'] = True
+        check_probe(recipe)
+        return write_recipe(args.id, recipe)
+    if task == 'event-read':
+        from analysis.events import read_events
+        events = read_events(args.slot, args.id)
+        if args.out is None:
+            print(json_text(events), end='')
+        else:
+            with args.out.open('x', encoding='utf-8') as stream:
+                stream.write(json_text(events))
+            print('{} 条事件 → {}'.format(len(events), args.out))
+        return
+    if task == 'new-media':
+        recipe = {'generator': 'media'}
+        for key, source in (('audio', args.audio), ('model', args.model)):
+            if source is not None:
+                path = source.resolve(strict=True)
+                if not path.is_file():
+                    raise ValueError('需要源文件：' + str(path))
+                recipe[key] = (path.relative_to(ROOT) if ROOT in path.parents else path).as_posix()
+        media_assets(recipe)
+        return write_recipe(args.id, recipe)
+    if task in ('table-export', 'new-table'):
+        from packaging.tables import export_csv, plan_csv
+        if task == 'table-export':
+            return export_csv(args.packages, args.pak, args.out)
+        return plan_csv(args.id, args.csv, args.pak)
+    if task in ('patch-fields', 'new-patch'):
+        from packaging.patch import plan
+        if task == 'patch-fields':
+            return plan(args.package, args.pak)
+        return plan(args.package, args.pak, args.id, args.edits, args.redirects, args.target_pak)
+    if task == 'peer-check':
+        from analysis.peer import compare_peer
+        print(json_text(compare_peer(args.host, args.client, args.id)))
+        return
     if task == 'verify':
         return verify(Mod(args.id))
     if task == 'catalog':
@@ -90,6 +184,12 @@ def main():
     if task == 'analyze':
         return analyze(args.source, args.pak, args.kms)
     with exclusive():
+        if task in ('build', 'pack'):
+            mod = Mod(args.id)
+            if mod.generator == 'patch':
+                return package(mod, args.pak, args.target_pak)
+            if args.pak or args.target_pak:
+                raise ValueError('仅 patch 清单允许指定 --pak 或 --target-pak。')
         if task == 'compile':
             return compile_editor()
         check_modules(engine_dir())
@@ -103,22 +203,35 @@ def main():
         if task == 'handoff':
             return handoff()
         if task == 'run':
-            if args.name.lower() in ('drgstarter', 'drgstartercommandlet'):
-                raise ValueError('生成示例请用 modkit.cmd generate <ID>，避免绕过资产保护。')
+            if args.name.lower() in {c.lower() + suffix for c, _, _ in GENERATORS.values()
+                                     for suffix in ('', 'commandlet')}:
+                raise ValueError('生成资产请用 modkit.cmd generate <ID>，避免绕过资产保护。')
             return commandlet(args.name, WORK / (args.name + '.log'), *args.flags)
-        mod = Mod(args.id)
+        if task not in ('build', 'pack'):
+            mod = Mod(args.id)
+        if task == 'peer-test':
+            from tests.peer import peer_test
+            return peer_test(mod)
+        if task == 'watch-preview':
+            if mod.generator != 'watch':
+                raise ValueError('watch-preview 需要 watch 清单。')
+            mod.check_sources()
+            commandlet('DRGWatch', mod.work / 'Preview.log', '-ModId=' + mod.name, '-Entry=' + mod.data['entry'],
+                       '-Verify', '-Preview', '-AllowCommandletRendering', marker='DRG_WATCH_OK')
+            print('UE 观测面板预览：', mod.work / 'WatchPreview.png')
+            return
         if task == 'hub-preview':
             return hub_preview(mod)
         if task == 'refs':
             return references(mod)
         if task == 'generate':
             return mod.generate()
-        if mod.starter:
+        if mod.generator in GENERATORS:
             if task == 'build':
                 mod.generate()
             else:
                 mod.check_sources()
-                mod.starter_run(True)
+                mod.run_generator(True)
         package(mod)
 
 

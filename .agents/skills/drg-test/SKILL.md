@@ -13,6 +13,8 @@ description: 编写、运行与排查 DRG 自动化测试、验证 UE 蓝图运�
 2. 业务 Mod 在隔离副本中生成、单独进程加载、触发真实事件、复查对象状态、退出清理，记录输入与种子。`./modkit.cmd run 名称 -nullrhi` 调用自有验证 Commandlet，`-Verify` 是业务参数，不是所有命令通用。用明确非零退出码报告错误。需要像素或 GPU 的检查不得带 `-nullrhi`。
 3. 给相关边界配反例。例：立即加入/控制器晚到；剩余 80 血受 1000 伤害只记 80；冷却时二次按键；手改资产不被生成器覆盖；虚拟声明不能发包。自动回归在临时工程执行，保留已有成品和常用存档。
 
+联机基础验证用 `./modkit.cmd build PeerProbe`、`./modkit.cmd peer-test PeerProbe`。用两个 UE 游戏进程跑本机回环和迟加入，证据在 `Saved/Modkit/PeerProbe/PeerTests/`，不代表零售或业务 RPC 通过。实机同局双方有新探针槽时，用 `./modkit.cmd peer-check PeerProbe 房主文件 客机文件` 对照网络角色、场次和三个匹配样本。不要用两份彼此匹配的旧记录代替本局。见[双端复制验证](../../../docs/reference/自动化测试.md#双端复制验证)和 `Tools/tests/peer.py`、`probes.py`。
+
 ## 零售实测
 
 - 用户要求实机测试即包含必要的隔离部署、启动和重启。已有可用环境就复用。用 [drg-mintcat](../drg-mintcat/SKILL.md) 核对安装目标、包指纹、存档及进程归属；默认单机，只操作本次测试实例。需要联机时再按范围做私有房主/客机、迟加入等对照。

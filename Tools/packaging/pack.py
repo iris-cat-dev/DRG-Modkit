@@ -143,13 +143,18 @@ def verify(mod):
     print('验证通过：{} 个文件，V11 ../../../\n{}\nSHA-256 {}'.format(len(report['files']), mod.pak, report['sha256']))
 
 
-def package(mod):
-    mod.check_sources()
+def package(mod, source=None, target_pak=None):
+    if mod.generator != 'patch':
+        mod.check_sources()
     mod.work.mkdir(parents=True, exist_ok=True)
     DIST.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=mod.work) as temp:
         base = Path(temp)
-        cooked = cook(mod, base)
+        if mod.generator == 'patch':
+            from packaging.patch import patch_packages
+            cooked = patch_packages(mod, base, source, target_pak)
+        else:
+            cooked = cook(mod, base)
         stage = base / 'stage'
         hashes = stage_files(mod, cooked, stage)
         pak = base / mod.pak.name
@@ -158,6 +163,8 @@ def package(mod):
         report = {'mod': mod.name, 'sha256': sha256(pak), 'recipe_sha256': recipe_hash(mod),
                   'mount': '../../../', 'version': 'V11', 'overrides': mod.overrides,
                   'declarations': mod.declarations, 'files': hashes}
+        if mod.generator == 'patch':
+            report['patches'] = mod.data['patches']
         receipt = base / mod.receipt.name
         receipt.write_text(json_text(report), encoding='utf-8')
         pak.replace(mod.pak)

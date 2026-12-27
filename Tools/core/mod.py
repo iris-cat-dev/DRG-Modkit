@@ -12,6 +12,13 @@ ENTRIES = ('InitCave', 'InitSpacerig')
 HUB_ASSETS = ('SG_Preferences', 'BP_HubBridge', 'WBP_HubSettings')
 HUB_DECLARATIONS = ('_ModHub/IHubMod', '_ModHub/IHubPageWidget')
 HUB_ROOTS = ('modhub', '_modhub')
+PROBES = {'watch': ('WBP_Watch',), 'peer': ('BP_PeerBeacon', 'SG_PeerRecord')}
+MEDIA = {'audio': ('SW_Audio', 'SC_Audio'), 'model': ('SM_Model',)}
+EVENT_LOG = 'SG_WatchEvents'
+GENERATORS = {'starter': ('DRGStarter', 'DRG_STARTER_OK', 'DRG_VERIFY_OK'),
+              'watch': ('DRGWatch', 'DRG_WATCH_GENERATED', 'DRG_WATCH_OK'),
+              'media': ('DRGMedia', 'DRG_MEDIA_GENERATED', 'DRG_MEDIA_OK'),
+              'peer': ('DRGPeer', 'DRG_PEER_OK', 'DRG_PEER_OK')}
 MODS = ROOT / 'Mods'
 DEVICE = re.compile(r'CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]', re.I)
 
@@ -40,23 +47,24 @@ def manifest_path(name):
     return MODS / (name + '.json')
 
 
-def create(name, entry, message, hub=None):
+def write_recipe(name, recipe, pak=None, target_pak=None):
     path = manifest_path(name)
     if path.exists() or (CONTENT / name).exists() or (DIST / (name + '.pak')).exists():
         raise ValueError('该 ID 已有清单、资产或发布包，请换一个：' + name)
-    recipe = {'generator': 'starter', 'entry': entry, 'message': message}
-    if hub is not None:
-        recipe['hub'] = hub
-    check_starter(recipe)
     MODS.mkdir(exist_ok=True)
     with path.open('x', encoding='utf-8') as stream:
         stream.write(json_text(recipe))
-    print('{}\n下一步：modkit.cmd build {}'.format(path, name))
+    flags = (' --pak "{}"'.format(pak) if pak else '') + (' --target-pak "{}"'.format(target_pak) if target_pak else '')
+    print('{}\n下一步：modkit.cmd build {}{}'.format(path, name, flags))
+
+
+def check_entry(data):
+    if data.get('entry') not in ENTRIES:
+        raise ValueError('entry 必须是 InitCave 或 InitSpacerig，大小写必须一致。')
 
 
 def check_starter(data):
-    if data.get('entry') not in ENTRIES:
-        raise ValueError('entry 必须是 InitCave 或 InitSpacerig，大小写必须一致。')
+    check_entry(data)
     message = data.get('message')
     if not isinstance(message, str) or not message.strip() or '\0' in message:
         raise ValueError('message 必须是非空字符串。')
@@ -67,6 +75,34 @@ def check_starter(data):
         for key, value in hub.items():
             if not isinstance(value, str) or not value.strip() or '\0' in value:
                 raise ValueError('hub.{} 必须是非空且不含 NUL 的字符串。'.format(key))
+
+
+def check_probe(data):
+    check_entry(data)
+    if data['generator'] == 'watch':
+        if type(data.get('capture', False)) is not bool or (data.get('capture') and 'event' not in data):
+            raise ValueError('capture 必须是布尔值，启用采集必须指定 event。')
+        target = data.get('target')
+        if not isinstance(target, str) or not re.fullmatch(r'/Script/(?:Engine|FSD|FSDEngine)\.[A-Za-z_]\w*', target):
+            raise ValueError('target 必须是 /Script/Engine、FSD 或 FSDEngine 下的类路径。')
+        for field in ('member', 'event') if 'event' in data else ('member',):
+            if not isinstance(data.get(field), str) or not re.fullmatch(r'[A-Za-z_]\w*', data[field]):
+                raise ValueError('无效的观测名称：' + field)
+
+
+def media_assets(data):
+    assets = []
+    for key, stems in MEDIA.items():
+        if key not in data:
+            continue
+        source = data[key]
+        suffixes = ('.wav',) if key == 'audio' else ('.fbx', '.obj')
+        if not isinstance(source, str) or Path(source).suffix.lower() not in suffixes:
+            raise ValueError('{} 需要本地 {} 文件。'.format(key, ' / '.join(suffixes)))
+        assets.extend(stems)
+    if not assets:
+        raise ValueError('media 至少需要一个 --audio 或 --model。')
+    return assets
 
 
 def packages(values):
@@ -91,9 +127,10 @@ class Mod:
         self.pak = DIST / (name + '.pak')
         self.receipt = DIST / (name + '.manifest.json')
         data = self.data = read_json(self.path)
-        if not isinstance(data, dict) or data.get('generator') not in ('manual', 'starter'):
-            raise ValueError('清单 generator 必须为 starter 或 manual。')
-        self.starter = data['generator'] == 'starter'
+        self.generator = data.get('generator') if isinstance(data, dict) else None
+        if self.generator not in (*GENERATORS, 'manual', 'patch'):
+            raise ValueError('清单 generator 必须为 starter、manual、patch、media、watch 或 peer。')
+        self.starter = self.generator == 'starter'
         self.hub = 'hub' in data
         if self.starter:
             allowed = {'generator', 'entry', 'message', 'hub'}
@@ -101,13 +138,29 @@ class Mod:
             assets = [data['entry'], 'WBP_Greeting']
             if self.hub:
                 assets.extend(HUB_ASSETS)
+        elif self.generator in PROBES:
+            allowed = {'generator', 'entry'}
+            if self.generator == 'watch':
+                allowed.update(('target', 'member', 'event', 'capture'))
+            check_probe(data)
+            assets = [data['entry'], *PROBES[self.generator]]
+            if data.get('capture'):
+                assets.append(EVENT_LOG)
+        elif self.generator == 'media':
+            allowed = {'generator', *MEDIA}
+            assets = media_assets(data)
+        elif self.generator == 'patch':
+            allowed = {'generator', 'patches'}
+            if not isinstance(data.get('patches'), dict) or not data['patches']:
+                raise ValueError('patches 必须是以目标包名为键的非空对象。')
+            assets = []
         else:
             allowed = {'generator', 'assets', 'overrides', 'declarations', 'imports'}
             assets = packages(data.get('assets', []))
         if data.keys() - allowed:
             raise ValueError('清单包含多余字段：' + ', '.join(sorted(data.keys() - allowed)))
         self.owned = [name + '/' + a for a in assets]
-        self.overrides = packages(data.get('overrides', []))
+        self.overrides = packages(list(data['patches']) if self.generator == 'patch' else data.get('overrides', []))
         self.declarations = list(HUB_DECLARATIONS) if self.hub else packages(data.get('declarations', []))
         for path in self.overrides:
             if path.split('/')[0].lower() in HUB_ROOTS:
@@ -127,8 +180,14 @@ class Mod:
             self.imports = {entry: [greeting, preferences],
                             bridge: [*HUB_DECLARATIONS, settings],
                             settings: [HUB_DECLARATIONS[1], entry]}
-        elif self.starter:
-            self.imports = {self.owned[0]: [self.owned[1]]}
+        elif self.generator == 'media':
+            if 'audio' in data:
+                wave, cue = self.owned[:2]
+                self.imports = {cue: [wave]}
+        elif self.generator == 'watch':
+            self.imports = {self.owned[0]: self.owned[1:]}
+        elif self.generator in GENERATORS:
+            self.imports = {src: [dst] for src, dst in zip(self.owned, self.owned[1:])}
         if not isinstance(self.imports, dict):
             raise ValueError('imports 应为 {发布包名: [依赖包名]}。')
         for source, refs in self.imports.items():
@@ -136,6 +195,8 @@ class Mod:
                 raise ValueError('imports 的源必须发布，依赖必须发布或声明：' + source)
 
     def check_sources(self):
+        if self.generator == 'patch':
+            raise ValueError('patch 直接处理 Cook 记录，不使用编辑器源资产。')
         for package in self.release + self.declarations:
             path = CONTENT / (package + '.uasset')
             if not path.is_file() or not path.stat().st_size:
@@ -147,25 +208,28 @@ class Mod:
                     if data.find(b'DRGModkitVirtual') >= 0:
                         raise ValueError('禁止发布虚拟声明：' + package)
 
-    def starter_run(self, verify):
+    def run_generator(self, verify):
+        command, created, checked = GENERATORS[self.generator]
         mode = 'Verify' if verify else 'Generate'
-        commandlet('DRGStarter', self.work / (mode + '.log'), '-nullrhi', '-ModId=' + self.name,
-                   '-Entry=' + self.data['entry'], *(['-ModHub'] if self.hub else []),
+        commandlet(command, self.work / (mode + '.log'), '-nullrhi', '-ModId=' + self.name,
+                   *(['-Entry=' + self.data['entry']] if 'entry' in self.data else []),
+                   *(['-ModHub'] if self.hub else []),
                    *(['-Verify'] if verify else []),
-                   marker='DRG_VERIFY_OK' if verify else 'DRG_STARTER_OK')
+                   marker=checked if verify else created)
 
     def generate(self):
-        if not self.starter:
-            raise ValueError('manual 使用现有资产，不会重新生成。')
+        if self.generator not in GENERATORS:
+            raise ValueError('仅 starter、watch、peer、media 可以生成编辑器资产。')
         self.work.mkdir(exist_ok=True, parents=True)
         folder = CONTENT / self.name
         folder.mkdir(exist_ok=True, parents=True)
         state = self.work / 'generated.json'
         previous = read_json(state) if state.exists() else {}
         targets = [folder / (p.split('/')[-1] + '.uasset') for p in self.owned]
-        # Include previously generated outputs retired by a scene or Mod Hub switch.
+        # Only retire known generated packages when switching entry, generator or Hub.
         old = []
-        for stem in (*ENTRIES, 'WBP_Greeting', *HUB_ASSETS):
+        for stem in (*ENTRIES, 'WBP_Greeting', *HUB_ASSETS, *PROBES['watch'], *PROBES['peer'],
+                     EVENT_LOG, *MEDIA['audio'], *MEDIA['model']):
             path = folder / (stem + '.uasset')
             if not path.exists() or (path not in targets and path.name not in previous):
                 continue
@@ -179,9 +243,9 @@ class Mod:
                 for path in old:
                     path.rename(backup / path.name)
                     moved.append(path)
-                self.starter_run(False)
+                self.run_generator(False)
                 self.check_sources()
-                self.starter_run(True)
+                self.run_generator(True)
                 record = {p.name: sha256(p) for p in targets}
                 temp = backup / 'generated.json'
                 temp.write_text(json_text(record), encoding='utf-8')
@@ -193,4 +257,4 @@ class Mod:
                 for path in moved:
                     (backup / path.name).replace(path)
                 raise
-        print('蓝图已生成并重新加载验证：' + str(folder))
+        print('资产已生成并重新加载验证：' + str(folder))

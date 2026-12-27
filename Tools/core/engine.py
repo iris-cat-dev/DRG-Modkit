@@ -119,7 +119,7 @@ def compile_editor():
     check_modules(engine_dir())
 
 
-def commandlet(name, log, *args, marker=None):
+def commandlet(name, log, *args, marker=None, project=PROJECT):
     if not re.fullmatch('[A-Za-z][A-Za-z0-9_]*', name):
         raise ValueError('无效的 Commandlet 名称：' + name)
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -127,12 +127,12 @@ def commandlet(name, log, *args, marker=None):
     plugins = 'TextureFormatOodle'
     if name.lower() == 'pythonscript':
         plugins += ',PythonScriptPlugin,EditorScriptingUtilities'
-    cmd = [str(editor_binary()), str(PROJECT), '-run=' + name, '-unattended', '-nop4', '-nosplash', '-nosound',
+    cmd = [str(editor_binary()), str(project), '-run=' + name, '-unattended', '-nop4', '-nosplash', '-nosound',
            '-UTF8Output', '-NoLoadStartupPackages', '-EnablePlugins=' + plugins,
            '-abslog=' + log.as_posix(), *args]
     if log.exists():
         log.unlink()
-    result = subprocess.run(cmd, cwd=str(ROOT), stdout=subprocess.DEVNULL)
+    result = subprocess.run(cmd, cwd=str(project.parent), stdout=subprocess.DEVNULL)
     if not log.is_file():
         raise RuntimeError('UE 未产生日志（退出码 {}），请先运行 modkit.cmd doctor'.format(result.returncode))
     found = not marker
