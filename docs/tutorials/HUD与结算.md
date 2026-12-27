@@ -55,3 +55,30 @@ OnHit:
 3. 字体、阴影和颜色取 `Data_Kills`，图标软引用 `/Game/UI/Art/Icons/Icons_Upgrades/Updated_Icons/Icon_Upgrade_Damage.Icon_Upgrade_Damage`，跟随击杀图标着色。可从 22×22 Slate 单位、图文间隔 5、行距 2 起调。保留原高度，`ForceLayoutPrepass` 后取新行 `GetDesiredSize().Y`，用原高度加行距和行高，不能反复累加；首次为 0 时下一次刷新重测。卡片回收或无对应矿工时恢复原内容和高度，不能把“未找到”画成 0。
 
 **验收**：先用 SDK 模拟三张换序卡（两人同名，数值 1240、80、0），连续刷新、回收再绑定，检查原四项不变、图标和数字对齐。零售两端再做护盾吸收、过量击杀、嵌套补伤、迟加入，核对服务器累计 → 客机行 → 回站卡片 → 下一局归零。若洞内正确回站空白，先查快照完整性、资产存活和两个入口；值在但不显示，再查路径大小写、顶层窗口、原卡字段和槽位。SDK 模拟页不能代替零售联机结算。
+
+## 5. 可构建的只读 HUD 模板
+
+```powershell
+./modkit.cmd new-hud CaveVitals --style native --title "矿工读数" --anchor right --avoid 0.32 --scale 1.1 --row "生命值" /Script/FSD.HealthComponentBase GetHealth --row "服务器时间 (秒)" /Script/Engine.GameStateBase GetServerWorldTimeSeconds
+./modkit.cmd build CaveVitals
+./modkit.cmd hud-check CaveVitals
+./modkit.cmd hud-preview CaveVitals --width 1920 --height 1080
+./modkit.cmd verify CaveVitals
+./modkit.cmd new-hud RigVitals --style overlay --entry InitSpacerig --anchor left
+./modkit.cmd build RigVitals
+./modkit.cmd hud-preview RigVitals --width 1280 --height 720
+```
+
+`new-hud` 只写 `Mods/<ID>.json`。可改 `title` 和 `rows` 后 `generate <ID>` 或 `build <ID>`。省略 `--row` 时默认本地血量和服务器世界时间（不是任务倒计时）。每个 `--row` 对应 `{"label":"生命值","target":"/Script/FSD.HealthComponentBase","member":"GetHealth"}`，顺序即显示顺序，1–8 行。数据源限本机 0 号控制器、其 Pawn、该 Pawn 的首个匹配组件或 GameState 的原生类，成员须为蓝图可读字段或无参纯 getter，支持 bool、普通 byte、int、int64、float；不查任意其他玩家或改写游戏状态。每 0.25 秒重取对象，缺对象折叠整行，合法 `0` 和 `false` 仍显示，全空时隐藏面板。标题、行名是固定文本，不代替多语言表。
+
+- `native`（默认进洞）：由 `PlayerController.GetHUD → FSDHUD.GetHUDWidget → HUD_Main.AllCameraModes` 取得当前原生画布，**只向该画布添加自己的 `WBP_HudPanel`**，并读取 `GetHUDVisible()` 和 `HG_Objectives.IsGroupVisible()` 共同决定显示。无匹配宿主就等待，不降级到视口；不替换父级、不改原生显隐组、也不向组注册常驻对象。仅在编辑器按需创建 `/Game/UI/MainOnscreenHUD/HUD_Main`（`FSDMainHUDWidget` 子类，`AllCameraModes:CanvasPanel`）和 `/Game/UI/HUDVisibility/HG_Objectives`（`HUDVisibilityGroup`）两份虚拟声明；冲突时拒绝覆盖。自有包只有 `InitCave` 或 `InitSpacerig` 和 `WBP_HudPanel`。升级游戏后请重核下面两个原版资产：`BP_HUD.GetHUDWidget` 返回 `HudWidget`，`HUD_Main_C` 的字段类型、父类和显隐组导入须匹配；声明不保证新版本仍兼容。
+- `overlay`：本机 `AddToViewport`，无原生声明，不依赖洞穴 HUD，不跟随目标组显隐。两种模式均不接收焦点或点击；所有者失效、原生宿主更换或退出时移除自有控件，退出时清定时器。
+- `anchor` 为 `left` 或 `right`。`avoid` 是从顶部留出的高度比例（0.18–0.55），面板限制在对应侧边 31.5% 宽、屏高 73% 以上的区域，留出准星与下方快捷栏；这是可调的固定避让区域，不检测任意第三方窗口。`scale` 取 0.5–2，在 UMG 单位中缩放尺寸、字号和间距；长标签和过高的面板再等比缩小。背景随有效行的实际布局收缩。
+
+```powershell
+./modkit.cmd analyze /Game/UI/MainOnscreenHUD/BP_HUD --kms
+./modkit.cmd analyze /Game/UI/MainOnscreenHUD/HUD_Main --kms
+./modkit.cmd analyze /Game/CaveVitals/InitCave --pak ./dist/CaveVitals.pak --kms
+```
+
+`hud-check` 对**已生成**资产重载并检查清单指纹、控件树、关键调用、字节码、本地控制器晚到、重复刷新、行显隐、实测布局高度和退出清理。`hud-preview` 用本机 GPU、工程 DPI 和同一蓝图渲染 `Saved/Modkit/<ID>/HudPreview.png`（宽 640–4096、高 360–2160，覆盖上次预览）。这两条命令是在隔离 SDK 世界执行；原生宿主使用空画布声明及显隐输入，预览中 `0、125、250…` 是**布局样例值**，没有零售 HUD 背景。不能据此判定游戏实际取值、原生菜单避让、联机或玩家 HUD 缩放通过。实机另测不同分辨率、开关任务目标和整套 HUD、死亡重生与换图，核对本人一层、数字变化和原有控件、输入均正常。

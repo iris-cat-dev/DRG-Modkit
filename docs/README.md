@@ -10,6 +10,13 @@
 
 | 任务 | 命令示例 | 手册 |
 |---|---|---|
+| 创建、迁移或交接独立工程 | `project-new ID --empty`、`project-list`、`project-doctor ID --frozen`、`project-export ID` | [独立工程和作者源码](getting-started/快速开始.md#按-mod-建独立工程) |
+| 研究 mod.io 历史版本和资产变化 | `mod-history files.json --search 关键词`、`pak-diff old.pak new.pak --details` | [版本对照](reference/资产分析.md) |
+| 检查换图退场及业务证据 | `lifecycle-check ID --strict`、`acceptance-plan`、`acceptance-collect`、`acceptance-report` | [退场静态检查](reference/编辑器分析.md)与[业务验收](reference/自动化测试.md) |
+| 编排隔离实机与清理 | `lab-create` → `lab-deploy` → `lab-launch` → `lab-capture` → `lab-report` → `lab-clean` | [实验副本、授权和回收](reference/MintCat-CLI.md) |
+| 生成原生面板、参数设置和语言包 | `new-hud`、`new ID --modhub --settings fields.json`、`locale-import` / `locale-export` / `locale-check` | [HUD](tutorials/HUD与结算.md) · [设置](guides/ModHub.md) · [语言](tutorials/多语言.md) |
+| 同场多个委托的发生顺序与间隔 | `new-trace`、`trace-read`、`trace-report`、`trace-compare` | [采集和关联](tutorials/技能与多人.md) |
+| 版本准备、mod.io 预检和恢复发布物 | `release-prepare`、`release-check`、`release-archive`、`release-rollback` | [发布流程](guides/打包.md) |
 | 生成问候、编写自己的蓝图逻辑 | `generate HelloMiner`、`compile`、`run 自有命令名 -nullrhi` | [蓝图生成、Flow 与 Commandlet](guides/蓝图生成.md) |
 | 做可选的社区 H 菜单设置页 | `build HubMiner`、`hub-preview HubMiner`、`hub-check --pak "本地整合包路径"` | [Mod Hub 接入、版本与存档](guides/ModHub.md) |
 | 从生成切换到手改，检查依赖、Cook、核包 | `refs HelloMiner`、`pack HelloMiner`、`verify HelloMiner` | [打包清单与排错](guides/打包.md) |
@@ -49,11 +56,12 @@
 |---|---|
 | 引擎查找、模块检查、进程与锁；配方校验；读写共用的 PAK 格式与 repak 调用 | `Tools/core/` 下的 `engine.py`、`mod.py`、`pak.py` |
 | 技能与 SDK 查询、Wiki、编辑器命令 | `Tools/commands/` 下的 `discovery.py`、`wiki.py`、`editor.py` |
-| Cooked 分析、Hub 核对、编辑器引用、双端比对和事件解码 | `Tools/analysis/` 下的 `assets.py`、`hub.py`、`ue_refs.py`、`peer.py`、`events.py` |
-| Cook、PAK、字段补丁、表格、引用替换与模板交接 | `Tools/packaging/` 下的 `pack.py`、`patch.py`、`tables.py`、`redirect.py`、`handoff.py`。新增工具包目录或二进制时同步更新 `template_files()`，用解压副本验证 |
-| 隔离工程和回归编排；分场景用例 | `Tools/tests/regression.py`；同目录的 `entry.py`、`assets.py`、`hub.py`、`virtual.py`、`probes.py`、`peer.py`、`pipeline.py` 与 UE 内运行的 `ue_data.py` |
+| Cooked 分析、版本差异、Hub 核对、编辑器引用、双端比对和事件解码 | `Tools/analysis/` 下的 `assets.py`、`diff.py`、`hub.py`、`ue_refs.py`、`peer.py`、`events.py` |
+| Cook、PAK、字段补丁、表格、引用替换与交接 | `Tools/packaging/` 下的 `pack.py`、`patch.py`、`tables.py`、`redirect.py`、`handoff.py` 与 `release.py`。更新公共清单 `Template.json`，重编公共编辑器时用 `compile --template`，再用解压副本验证 |
+| 工程、取证、生成器及发布命令 | 入口 `Tools/modkit.py` 调用 `Tools/commands/` 各模块的 `register`；UE 写操作仍须 `exclusive()`。SDK 和业务输入分开，不从工作区整树打包 |
+| 隔离工程和回归编排；分场景用例 | `Tools/tests/regression.py`；同目录按场景注册，见[验收范围](reference/自动化测试.md)。`ue_data.py` 由 UE 内部执行 |
 | 随附可执行文件与许可 | `Tools/bin/repak/`、`Tools/bin/UAssetStudio/`。更新时核对[工具来源、版本、SHA-256 与授权](reference/资产分析.md#3-工具来源) |
 
-编辑器 C++ 在 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`：`Blueprint/DRGStarterCommandlet.*` 负责普通入口生成与验证，`Common/DRGGraph.*` 提供共用建图工具（`#include "Common/DRGGraph.h"`）。Hub 逻辑放 `ModHub/`，观测与采集放 `Watch/`，双端探针放 `Peer/`，音效与静态网格导入放 `Media/`，编辑器分析放 `Inspect/`，虚拟声明放 `Virtual/`。修改 C++ 后先 `compile`，再重新生成相关资产；为新行为补上[回归与实机验收](reference/自动化测试.md)。
+编辑器 C++ 在 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`：`Blueprint/DRGStarterCommandlet.*` 负责普通入口生成与验证，`Common/DRGGraph.*` 提供共用建图工具（`#include "Common/DRGGraph.h"`）。Hub 设置放 `ModHub/`，原生面板放 `Hud/`，语言切换放 `Locale/`，观测与事件采集放 `Watch/`，退场演练放 `Lifecycle/`，双端探针放 `Peer/`，音效与静态网格导入放 `Media/`，编辑器分析放 `Inspect/`，虚拟声明放 `Virtual/`。修改 C++ 后先 `compile`，再重新生成相关资产；为新行为补上[回归与实机验收](reference/自动化测试.md)。
 
 文档按读者任务维护：首次操作放 `getting-started/`，制作流程放 `guides/`，命令细节、证据与排错放 `reference/`，玩法路线放 `tutorials/`。新增文章在本页登记；若影响 AI 协作，同时更新 [AGENTS.md](../AGENTS.md) 和相应项目技能。

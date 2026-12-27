@@ -9,6 +9,8 @@ description: 编写 manual 清单、查资产依赖、Cook、制作或复核 V11
 
 读[打包手册](../../../docs/guides/打包.md)，清单规则查 `Tools/core/mod.py`，Cook 和验包查 `Tools/packaging/pack.py`，交接范围查 `Tools/packaging/handoff.py`。以下用 HelloMiner 举例，替换成实际 ID。输入只有已 Cook 的成品时不要伪装成可编辑源资产。
 
+升级后执行 `pak-diff 旧.pak 新.pak --details --allow /Game/预期改动包`，逐个列允许项。发版用 `release-prepare ID --version X.Y.Z`、`release-check ID --preflight` 和 `release-archive ID`。`--modio` 对照公开 JSON，不自动发布。`release-rollback` 只恢复本地新副本。作者输入需另用 `project-export`。
+
 只改已 Cook 的标量时走[指纹覆盖](../../../docs/guides/打包.md#修改已-cook-的数值)：`patch-fields /Game/...` 核对导出、类型、旧值及嵌套路径，`new-patch ID /Game/... --set '导出:属性=值'` 固定基线，再 `build ID`、`verify ID`。非原版源每一步读取基线都显式传同一个 `--pak`。不要把反序列化输出放进 Content，不得绕过源指纹或整包回读失败。
 
 批改 DataTable 先 `table-export /Game/... --out 本地.csv`，只填需要改的 `after`，再 `new-table ID 本地.csv`。换已序列化的对象硬引用用 `new-patch ID /Game/... --replace '导出:字段=/Game/.../A.A'`，核对原生类和同一导入的其他消费者。引用独立资源包时，建清单、构建均指定 `--target-pak`，两份 PAK 配套交付。详见[表格与替换](../../../docs/guides/打包.md#datatable-批量编辑)。

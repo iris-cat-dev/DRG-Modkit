@@ -17,6 +17,9 @@ MEDIA = {'audio': ('SW_Audio', 'SC_Audio'), 'model': ('SM_Model',)}
 EVENT_LOG = 'SG_WatchEvents'
 GENERATORS = {'starter': ('DRGStarter', 'DRG_STARTER_OK', 'DRG_VERIFY_OK'),
               'watch': ('DRGWatch', 'DRG_WATCH_GENERATED', 'DRG_WATCH_OK'),
+              'hud': ('DRGHud', 'DRG_HUD_GENERATED', 'DRG_HUD_OK'),
+              'locale': ('DRGLocale', 'DRG_LOCALE_GENERATED', 'DRG_LOCALE_OK'),
+              'trace': ('DRGWatch', 'DRG_TRACE_GENERATED', 'DRG_TRACE_OK'),
               'media': ('DRGMedia', 'DRG_MEDIA_GENERATED', 'DRG_MEDIA_OK'),
               'peer': ('DRGPeer', 'DRG_PEER_OK', 'DRG_PEER_OK')}
 MODS = ROOT / 'Mods'
@@ -70,9 +73,14 @@ def check_starter(data):
         raise ValueError('message 必须是非空字符串。')
     if 'hub' in data:
         hub = data['hub']
-        if not isinstance(hub, dict) or hub.keys() != {'title', 'author', 'version'}:
-            raise ValueError('hub 必须是仅包含 title、author、version 的对象。')
-        for key, value in hub.items():
+        fields = {'title', 'author', 'version'}
+        if not isinstance(hub, dict) or not fields <= hub.keys() <= fields | {'settings'}:
+            raise ValueError('hub 包含 title、author、version 和可选的 settings 数组。')
+        if 'settings' in hub:
+            from commands.settings import validate
+            validate(hub['settings'])
+        for key in fields:
+            value = hub[key]
             if not isinstance(value, str) or not value.strip() or '\0' in value:
                 raise ValueError('hub.{} 必须是非空且不含 NUL 的字符串。'.format(key))
 
@@ -129,15 +137,21 @@ class Mod:
         data = self.data = read_json(self.path)
         self.generator = data.get('generator') if isinstance(data, dict) else None
         if self.generator not in (*GENERATORS, 'manual', 'patch'):
-            raise ValueError('清单 generator 必须为 starter、manual、patch、media、watch 或 peer。')
+            raise ValueError('清单 generator 必须为 {}、manual 或 patch。'.format('、'.join(GENERATORS)))
         self.starter = self.generator == 'starter'
         self.hub = 'hub' in data
+        generated_imports = None
+        declarations = data.get('declarations', [])
         if self.starter:
             allowed = {'generator', 'entry', 'message', 'hub'}
             check_starter(data)
             assets = [data['entry'], 'WBP_Greeting']
             if self.hub:
                 assets.extend(HUB_ASSETS)
+        elif self.generator in ('hud', 'locale', 'trace'):
+            from commands import hud, locale, trace
+            layout = {'hud': hud.layout, 'locale': locale.layout, 'trace': trace.layout}[self.generator]
+            allowed, assets, declarations, generated_imports = layout(data)
         elif self.generator in PROBES:
             allowed = {'generator', 'entry'}
             if self.generator == 'watch':
@@ -161,7 +175,7 @@ class Mod:
             raise ValueError('清单包含多余字段：' + ', '.join(sorted(data.keys() - allowed)))
         self.owned = [name + '/' + a for a in assets]
         self.overrides = packages(list(data['patches']) if self.generator == 'patch' else data.get('overrides', []))
-        self.declarations = list(HUB_DECLARATIONS) if self.hub else packages(data.get('declarations', []))
+        self.declarations = list(HUB_DECLARATIONS) if self.hub else packages(declarations)
         for path in self.overrides:
             if path.split('/')[0].lower() in HUB_ROOTS:
                 raise ValueError('禁止发布 Mod Hub 保留目录：' + path)
@@ -180,6 +194,11 @@ class Mod:
             self.imports = {entry: [greeting, preferences],
                             bridge: [*HUB_DECLARATIONS, settings],
                             settings: [HUB_DECLARATIONS[1], entry]}
+        elif generated_imports is not None:
+            self.imports = {name + '/' + src: [name + '/' + dst for dst in targets]
+                            for src, targets in generated_imports.items()}
+            if self.generator == 'hud':
+                self.imports[self.owned[0]].extend(self.declarations)
         elif self.generator == 'media':
             if 'audio' in data:
                 wave, cue = self.owned[:2]
@@ -219,7 +238,7 @@ class Mod:
 
     def generate(self):
         if self.generator not in GENERATORS:
-            raise ValueError('仅 starter、watch、peer、media 可以生成编辑器资产。')
+            raise ValueError('仅 {} 可以生成编辑器资产。'.format('、'.join(GENERATORS)))
         self.work.mkdir(exist_ok=True, parents=True)
         folder = CONTENT / self.name
         folder.mkdir(exist_ok=True, parents=True)
@@ -229,7 +248,7 @@ class Mod:
         # Only retire known generated packages when switching entry, generator or Hub.
         old = []
         for stem in (*ENTRIES, 'WBP_Greeting', *HUB_ASSETS, *PROBES['watch'], *PROBES['peer'],
-                     EVENT_LOG, *MEDIA['audio'], *MEDIA['model']):
+                     EVENT_LOG, 'SG_Trace', 'WBP_HudPanel', 'WBP_Locale', *MEDIA['audio'], *MEDIA['model']):
             path = folder / (stem + '.uasset')
             if not path.exists() or (path not in targets and path.name not in previous):
                 continue

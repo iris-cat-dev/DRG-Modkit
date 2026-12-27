@@ -9,6 +9,9 @@
 #include "GameFramework/PlayerController.h"
 #include "K2Node_AddDelegate.h"
 #include "K2Node_RemoveDelegate.h"
+#include "Kismet/KismetGuidLibrary.h"
+#include "GameFramework/SaveGame.h"
+#include "Misc/PackageName.h"
 #include "Kismet/KismetStringLibrary.h"
 #include "Kismet/KismetTextLibrary.h"
 #include "WidgetBlueprint.h"
@@ -41,7 +44,7 @@ static void Display(Flow& G, FName Label, Pin Caption)
 
 static Pin ReadValue(Flow& G, const Recipe& Mod)
 {
-    Pin Target = G.Get("WatchTarget");
+    Pin Target = G.Get(Mod.Key("WatchTarget"));
     return Mod.Getter ? G.Method(Target, Mod.Member) : DRGHub::ReadField(G, Target, Mod.Member);
 }
 
@@ -85,18 +88,40 @@ static void Listener(Flow& G, const Recipe& Mod, Pin Callback)
     auto* Change = G.New<Node>();
     Change->SetFromProperty(Mod.Event, false, Mod.Target);
     Change->AllocateDefaultPins();
-    Wire(G.Get("WatchTarget"), Port(Change, K2::PN_Self));
+    Wire(G.Get(Mod.Key("WatchTarget")), Port(Change, K2::PN_Self));
     Wire(Callback, Change->GetDelegatePin());
     G.Step(Change);
 }
 
 static Pin WatchEvent(Flow& G, const Recipe& Mod)
 {
-    auto* E = G.Callback(TEXT("WatchTriggered"), Mod.Event->SignatureFunction);
+    auto* E = G.Callback(Mod.Prefix + TEXT("WatchTriggered"), Mod.Event->SignatureFunction);
     G.Resume(Port(E, K2::PN_Then, EGPD_Output));
     if (Mod.Capture()) CaptureEvent(G, Mod, E, ReadValue(G, Mod));
     G.Set("WatchTotal", G.Op("Add_IntInt", G.Get("WatchTotal"), 1));
     return Port(E, UK2Node_Event::DelegateOutputName, EGPD_Output);
+}
+
+static void Rebind(Flow& G, const Recipe& Mod, Pin Callback, Pin Alternate, Pin& Same, Pin& NoNew)
+{
+    FName Target = Mod.Key("WatchTarget"), Next = Mod.Key("WatchNext");
+    Same = G.Branch(G.Op("NotEqual_ObjectObject", G.Get(Target), G.Get(Next)));
+    if (Alternate) Join(G, Alternate);
+    Pin NoOld = G.Branch(G.Valid(G.Get(Target)));
+    Listener<UK2Node_RemoveDelegate>(G, Mod, Callback);
+    G.Set(Target, G.Get(Next));
+    Join(G, NoOld);
+    NoNew = G.Branch(G.Valid(G.Get(Target)));
+    Listener<UK2Node_AddDelegate>(G, Mod, Callback);
+}
+
+static void Release(Flow& G, const Recipe& Mod, Pin Callback)
+{
+    Pin NoTarget = G.Branch(G.Valid(G.Get(Mod.Key("WatchTarget"))));
+    Listener<UK2Node_RemoveDelegate>(G, Mod, Callback);
+    G.Set(Mod.Key("WatchNext"), "None");
+    Join(G, NoTarget);
+    G.Set(Mod.Key("WatchTarget"), "None");
 }
 
 static void Refresh(Flow& G, const Recipe& Mod, UClass* Panel)
@@ -120,14 +145,8 @@ static void Refresh(Flow& G, const Recipe& Mod, UClass* Panel)
     Pin Alternate = SelectTarget(G, Mod.Target, PC, Mod.Event ? "WatchNext" : "WatchTarget");
     if (Mod.Event)
     {
-        Pin Same = G.Branch(G.Op("NotEqual_ObjectObject", G.Get("WatchTarget"), G.Get("WatchNext")));
-        if (Alternate) Join(G, Alternate);
-        Pin NoOld = G.Branch(G.Valid(G.Get("WatchTarget")));
-        Listener<UK2Node_RemoveDelegate>(G, Mod, Callback);
-        G.Set("WatchTarget", G.Get("WatchNext"));
-        Join(G, NoOld);
-        Pin NoNew = G.Branch(G.Valid(G.Get("WatchTarget")));
-        Listener<UK2Node_AddDelegate>(G, Mod, Callback);
+        Pin Same, NoNew;
+        Rebind(G, Mod, Callback, Alternate, Same, NoNew);
         Display(G, "WatchCount", Number(G, G.Get("WatchTotal")));
         Join(G, Same);
         Join(G, NoNew);
@@ -143,15 +162,9 @@ static void Refresh(Flow& G, const Recipe& Mod, UClass* Panel)
     G.Sys("K2_ClearAndInvalidateTimerHandle", {{"Handle", G.Get("WatchTimer")}});
     if (Mod.Capture()) EndCapture(G);
     G.Set("WatchOwner", "None");
-    for (Pin Release : {Gone, Remote, Failed, Replaced}) Join(G, Release);
-    if (Mod.Event)
-    {
-        Pin NoTarget = G.Branch(G.Valid(G.Get("WatchTarget")));
-        Listener<UK2Node_RemoveDelegate>(G, Mod, Callback);
-        G.Set("WatchNext", "None");
-        Join(G, NoTarget);
-    }
-    G.Set("WatchTarget", "None");
+    for (Pin Exit : {Gone, Remote, Failed, Replaced}) Join(G, Exit);
+    if (Mod.Event) Release(G, Mod, Callback);
+    else G.Set("WatchTarget", "None");
     G.Branch(G.Valid(G.Get("WatchPanel")));
     G.Method(G.Get("WatchPanel"), "RemoveFromParent");
     G.Set("WatchPanel", "None");
@@ -184,5 +197,85 @@ bool Generate(const Recipe& Mod)
         {"Time", Period}, {"bLooping", "true"}}));
     Refresh(G, Mod, Widget->GeneratedClass);
     return G.Compile() && (!Record || Save(Record)) && Save(Widget) && Save(G.BP);
+}
+
+bool GenerateTrace(const TArray<Recipe>& Sources)
+{
+    const Recipe& First = Sources[0];
+    if (!CanCreatePackage(First.EntryPath) || !CanCreatePackage(First.RecordPath)) return false;
+    Flow Record(First.RecordPath, USaveGame::StaticClass());
+    for (FName Name : {FName("WatchSide"), FName("TraceSession"), FName("TraceEntry"), FName("TraceOrigin")})
+        Record.Field(Name, K2::PC_String);
+    Record.Field("WatchTotal", K2::PC_Int);
+    Record.Field("TraceCount", K2::PC_Int);
+    for (const Recipe& Mod : Sources)
+        if (!RecordColumns(Record, Mod)) return false;
+    if (!Record.Compile()) return false;
+
+    Flow G(First.EntryPath);
+    G.Field("WatchTimer", K2::PC_Struct, FTimerHandle::StaticStruct());
+    G.Field("WatchTotal", K2::PC_Int);
+    G.Field("TraceOrigin", K2::PC_String, nullptr, false, TEXT("Game"));
+    for (const Recipe& Mod : Sources)
+    {
+        G.Obj(Mod.Key("WatchTarget"), Mod.Target);
+        G.Obj(Mod.Key("WatchNext"), Mod.Target);
+        G.Field(Mod.Key("WatchTotal"), K2::PC_Int);
+    }
+    CaptureFields(G, First, Record.BP->GeneratedClass);
+    if (!G.Compile()) return false;
+
+    TArray<Pin> Callbacks;
+    Callbacks.Reserve(Sources.Num());
+    for (const Recipe& Mod : Sources) Callbacks.Add(WatchEvent(G, Mod));
+    G.CustomEvent("WatchRefresh");
+    Pin PC = G.Call(Game::StaticClass(), "GetPlayerController", {{"PlayerIndex", 0}});
+    Pin Gone = G.Branch(G.Valid(PC));
+    Pin Remote = G.Branch(G.Method(PC, "IsLocalController"));
+    Pin Same = nullptr, NoNew = nullptr;
+    for (int32 Index = 0; Index < Sources.Num(); ++Index)
+    {
+        const Recipe& Mod = Sources[Index];
+        // The next source must also run when the previous target did not change or was absent.
+        Pin Previous = G.Out;
+        Pin Alternate = SelectTarget(G, Mod.Target, PC, Mod.Key("WatchNext"));
+        if (Same)
+        {
+            Wire(Same, Previous->LinkedTo[0]);
+            Wire(NoNew, Previous->LinkedTo[0]);
+        }
+        Rebind(G, Mod, Callbacks[Index], Alternate, Same, NoNew);
+    }
+    G.Event("ReceiveEndPlay");
+    G.Sys("K2_ClearAndInvalidateTimerHandle", {{"Handle", G.Get("WatchTimer")}});
+    EndCapture(G);
+    for (int32 Index = 0; Index < Sources.Num(); ++Index)
+    {
+        Pin Previous = G.Out;
+        Release(G, Sources[Index], Callbacks[Index]);
+        if (Index == 0)
+        {
+            Wire(Gone, Previous->LinkedTo[0]);
+            Wire(Remote, Previous->LinkedTo[0]);
+        }
+    }
+    if (!G.Compile()) return false;
+
+    G.Event("ReceiveBeginPlay");
+    G.Branch(G.Not(G.Sys("IsDedicatedServer")));
+    StartCapture(G, First, Record.BP->GeneratedClass);
+    auto* Guid = UKismetGuidLibrary::StaticClass();
+    DRGHub::WriteField(G, G.Get("WatchRecord"), "TraceSession", G.Call(Guid, "Conv_GuidToString", {{"InGuid", G.Call(Guid, "NewGuid")}}));
+    DRGHub::WriteField(G, G.Get("WatchRecord"), "TraceEntry", FPackageName::GetLongPackageAssetName(First.EntryPath));
+    DRGHub::WriteField(G, G.Get("WatchRecord"), "TraceOrigin", G.Get("TraceOrigin"));
+    DRGHub::WriteField(G, G.Get("WatchRecord"), "TraceCount", Sources.Num());
+    for (const Recipe& Mod : Sources) SourceMetadata(G, Mod);
+    // Publish this run even when no event fires; never mistake an older slot for a quiet run.
+    G.Set("WatchWritten", -1);
+    G.Invoke("WatchFlush");
+    G.Set("WatchTimer", G.Sys("K2_SetTimer", {{"Object", G.Self()}, {"FunctionName", "WatchRefresh"},
+        {"Time", Period}, {"bLooping", "true"}}));
+    G.Invoke("WatchRefresh");
+    return G.Compile() && Save(Record.BP) && Save(G.BP);
 }
 }

@@ -9,6 +9,8 @@ description: 编写、运行与排查 DRG 自动化测试、验证 UE 蓝图运�
 
 区分生成器、真实蓝图执行、Cook 后的包和零售游戏。模板回归参考[自动化测试手册](../../../docs/reference/自动化测试.md)与 `Tools/tests/regression.py`，按场景查 `entry.py`、`assets.py`、`virtual.py`、`hub.py`。业务实测无需先跑整套模板回归。
 
+先 `acceptance-plan ID --scenario 场景 --metric 指标 --event 业务事件`，再构建和取证。需要检查退场时运行 `lifecycle-check ID` 和 `lifecycle-check ID --pak dist/ID.pak`，静态无发现不等于换图正常。`lab-create` 建本次隔离环境，`lab-deploy`、`lab-launch`、`lab-capture` 和 `lab-report` 记录同一场次；通过 `acceptance-collect ID --solo 场次`、`acceptance-report ID 采集编号` 复验。区分 L1–L3 的静态、SDK、成品与 L4–L6 的单机、重进、联机，报出未通过的具体级别。清理先预览，不删除未登记文件。
+
 1. 模板变更先 `./modkit.cmd doctor`，若改 C++ 先 `./modkit.cmd compile`。关编辑器后 `./modkit.cmd test`。在终端指向的 `Results.json` 核对 passed、每步退出码及预期拒绝，失败查同目录第一条相关 UE 错误。不要改断言去迎合回归。
 2. 业务 Mod 在隔离副本中生成、单独进程加载、触发真实事件、复查对象状态、退出清理，记录输入与种子。`./modkit.cmd run 名称 -nullrhi` 调用自有验证 Commandlet，`-Verify` 是业务参数，不是所有命令通用。用明确非零退出码报告错误。需要像素或 GPU 的检查不得带 `-nullrhi`。
 3. 给相关边界配反例。例：立即加入/控制器晚到；剩余 80 血受 1000 伤害只记 80；冷却时二次按键；手改资产不被生成器覆盖；虚拟声明不能发包。自动回归在临时工程执行，保留已有成品和常用存档。

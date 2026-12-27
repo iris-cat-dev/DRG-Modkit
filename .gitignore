@@ -31,6 +31,9 @@
 /Content/Developers/
 /Content/Collections/
 /dist/
+/Releases/
+/ReleaseBackups/
+/ReleaseRestores/
 *.pak
 *.sav
 *.dll

@@ -9,6 +9,7 @@ import tempfile
 from core.engine import WORK
 from core.mod import json_text
 from tests import copy_sdk, require
+from tests import acceptance, history, hud, lab, lifecycle, locale_flow, projects, release, settings, trace
 from tests.assets import inspect_assets
 from tests.entry import build_entry, switch_entry
 from tests.hub import hub_regression
@@ -24,7 +25,7 @@ def regression():
     print('测试证据：', evidence, flush=True)
     with tempfile.TemporaryDirectory(prefix='DRG QA ') as folder:
         sdk = Path(folder)
-        copy_sdk(sdk)
+        copy_sdk(sdk, full=True)
         work = sdk / 'Saved/Modkit'
 
         def run(*args, reject=False):
@@ -41,22 +42,33 @@ def regression():
             run('doctor')
             run('run', 'SDKBlueprintSmoke', '-nullrhi')
             media_regression(sdk, run)
+            projects.regression(sdk, run)
             data_regression(sdk, run)
+            release.regression(sdk, run)
             capture_regression(sdk, run)
+            acceptance.regression(sdk, run)
             pak, original = build_entry(sdk, run)
+            lab.regression(sdk, run)
             inspect_assets(sdk, run, pak)
             patch_regression(sdk, run, pak, original)
+            history.regression(sdk, run)
             switch_entry(sdk, run, pak, original)
             virtual_regression(sdk, run, pak, original)
             hub_regression(sdk, run)
             probe_regression(sdk, run)
+            lifecycle.regression(sdk, run)
+            hud.regression(sdk, run)
+            settings.regression(sdk, run)
+            locale_flow.regression(sdk, run)
+            trace.regression(sdk, run)
             results['passed'] = True
         except Exception as error:
             results['error'] = str(error)
             raise
         finally:
             (evidence / 'Results.json').write_text(json_text(results), encoding='utf-8')
-            for path in (*work.rglob('*.log'), *work.glob('*/PeerTests/*/Results.json')):
+            for path in (*work.rglob('*.log'), *work.glob('*/PeerTests/*/Results.json'),
+                         *work.glob('*/Acceptance/*/Report.json'), *work.glob('Lab/*/*/Report.json')):
                 dest = evidence / path.relative_to(work)
                 dest.parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(path, dest)

@@ -17,3 +17,19 @@ description: 用 UE4 编辑器 C++、Commandlet、K2 Flow 生成 DRG 蓝图，�
 4. 关闭工程编辑器后 `./modkit.cmd compile`；示例走 `generate <ID>`，自定义用 `./modkit.cmd run 名称 -nullrhi`。只编译 C++ 不会改旧蓝图。新进程重载，核对执行线确实连通、关键 UFunction 字节码非空、CDO 引用与数值正确。按 `drg-pack` 核对依赖。
 
 缺引脚时按日志里的节点和真实引脚名修复；原生函数不在 SDK 时先核版本和反射可见性，而不是造同名插件函数。若 UE 里正常、进游戏继承了父值，对比父声明和零售 CDO；同值可能未序列化差异。报告生成源、清单、资产路径和重载日志，不能以截图代替逻辑验证。
+
+## 生命周期：先核清理线，再测退场
+
+```powershell
+./modkit.cmd build HealthWatch
+./modkit.cmd lifecycle-check HealthWatch
+./modkit.cmd lifecycle-check HealthWatch --pak ./dist/HealthWatch.pak --strict
+```
+
+默认读取清单中每个发布包的**已保存编辑器图**，沿 `exec` 连线核对事件、局部调用和清理；`inspect` 的委托节点用 `delegateProperty` 标识委托属性。`--pak` 只读指定包，按清单精确取包名，从 UE 4.27 Win64 解码表达式、事件入口偏移和直接跳转查找清理，不读编辑器图或按导入表猜测。结果写入 `Saved/Modkit/<ID>/Lifecycle.json`（下一次覆盖）。`operations[].at` 是节点 GUID 或 `函数:VM偏移`，`target` 是可辨认的句柄字段、目标/委托/回调或控件，`fromExit` 是可到达该操作的退场入口。
+
+Actor 优先核 `ReceiveEndPlay`，Widget 核 `Destruct`。仅有 `ReceiveDestroyed`、结算候选（如 `OnMatchEnded`）或正常流程 `Delay → RemoveFromParent`，都不能替代直接切图或中止时的清理。逐项检查定时器、动态多播委托、加入视口的 Widget 和延迟回调。只创建而未挂到视口的控件会记录创建，不要求调用移除。计时器应保留句柄，退场时清除并置失效；在旧目标仍有效时解除同一回调，再清引用。延迟动作需复核所属对象、取消和回调再次判活，不能仅靠等待结束。
+
+`--strict` 对 `risk`（缺少对应退场清理）或 `unknown`（缺包、解码/检查不完整或无可分析执行线）返回非零。`no-findings` 只表示静态规则未发现风险；不证明分支必经、目标别名正确、引擎自动清理、跨蓝图/原生逻辑或动态回调一定安全。宏、复杂跳转、按名称间接调用及自定义异步节点需人工复核。结算按事件/委托名筛选，不等于引擎生命周期回调。
+
+`./modkit.cmd test` 在隔离 SDK 的真实 `QAWatch` 蓝图上运行 `DRGLifecycle -nullrhi`：首轮刷新前中止；本地玩家已到、触发一次委托后分别走 `LevelTransition`、`RemovedFromWorld` 和销毁；保留同一信号源，重建入口并推进计时，查旧监听、重复计数、定时器及面板引用。另用仅在延迟后移除控件的 starter 作静态反例。此处显式派发 UE 退场原因，不是实际地图加载或业务换图验收；仍须在目标环境验证成功结算、主动中止和直接转图后重入，核对首次取值、无旧回调、无重复 UI 及崩溃日志。

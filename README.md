@@ -6,7 +6,7 @@
 
 ## 三步跑通 HelloMiner
 
-**GitHub 开发版**（克隆或下载 ZIP）带预编译模块、工具和示例配方，另含两个示例 PAK 和核包记录，只试玩可直接做第 3 步。交接包不是个人 Mod 备份。
+**GitHub 开发版**（克隆或下载源码 ZIP）带预编译模块、工具和示例配方，不含 `dist/` 成品。**`handoff` 生成的 `DRG-Modkit.zip`** 另含两个示例 PAK 和核包记录，只试玩可直接做第 3 步。交接包不是个人 Mod 备份。
 
 1. **准备工程。** 解压到短路径，例如 `C:\DRGKit`。通过 Epic Games Launcher 安装 UE 4.27.2，保留 Win64 和内置 Python，不要用 UE5 转换。预编译模块匹配时无需 Visual Studio。
 2. **构建并核包。** 关闭该工程的 UE，双击 `Start.cmd`。看到 `Ready` 后取 `dist/HelloMiner.pak`。若中途停止，在工程根目录用 PowerShell 运行 `./modkit.cmd doctor`，按[常见问题](docs/getting-started/快速开始.md#常见问题)检查 `DRG_UE`、模块与日志。
@@ -24,6 +24,12 @@
 
 | 输入 | 在工程根目录用 PowerShell 运行 | 结果 |
 |---|---|---|
+| 长期维护独立 Mod | `./modkit.cmd project-new MyMod --empty` | 在工程外创建自包含的 FSD 工程。作者交接用 [project-export](docs/getting-started/快速开始.md#按-mod-建独立工程)，公共模板用 `handoff` |
+| 用户界面 | `./modkit.cmd new-hud MyPanel --style native` | [原生 HUD 或独立层](docs/tutorials/HUD与结算.md)，`hud-check` 与 `hud-preview` 检查重载和布局 |
+| 自定义设置及译文 | `new ID --modhub --settings fields.json`、`locale-import Texts strings.csv` | [设置页和偏好](docs/guides/ModHub.md)与[多语言配方](docs/tutorials/多语言.md) |
+| 多事件与换图 | `new-trace`、`trace-report`、`lifecycle-check` | [多来源时间线](docs/tutorials/技能与多人.md)与[退场检查](docs/reference/编辑器分析.md)，不是实机结论 |
+| 业务验证 | `acceptance-plan`、`lab-create`、`acceptance-collect` | [分层验收](docs/reference/自动化测试.md)与 [MintCat 隔离场次](docs/reference/MintCat-CLI.md) |
+| 版本维护 | `mod-history`、`pak-diff`、`release-prepare`、`release-check` | [历史对照](docs/reference/资产分析.md)与[本地发布、备份和恢复](docs/guides/打包.md)，不自动上传 |
 | [Mods/HelloMiner.json](Mods/HelloMiner.json) | `./modkit.cmd build HelloMiner` | 普通空间站问候，见[蓝图生成](docs/guides/蓝图生成.md) |
 | [Mods/HubMiner.json](Mods/HubMiner.json) | `./modkit.cmd build HubMiner` | 带可选[社区 Mod Hub 设置页](docs/guides/ModHub.md)的问候。宿主另装，无宿主按默认值运行；试玩前先停用 HelloMiner |
 | 已 Cook 的本地资产 | `./modkit.cmd patch-fields /Game/WeaponsNTools/SupplyPod/ITM_SupplyDrop` | [改数值](docs/guides/打包.md#修改已-cook-的数值)或[换硬引用](docs/guides/打包.md#替换原版资产硬引用)，固定源指纹，重打并回读 |

@@ -77,25 +77,19 @@ static bool ResolveTarget(const FString& Path, Recipe& Mod)
         K2::IsAllowableBlueprintVariableType(Mod.Target) && !Mod.Target->GetDefaultObject()->IsEditorOnly();
 }
 
-static bool ReadRecipe(const FString& Id, const FString& Entry, Recipe& Mod)
+static bool ReadSource(const TSharedPtr<FJsonObject>& Object, Recipe& Mod, bool& Capture)
 {
-    const FString File = FPaths::ProjectDir() / TEXT("Mods") / (Id + TEXT(".json"));
-    FString Source, Kind, Scene, Target, Member, Event;
-    TSharedPtr<FJsonObject> Object;
-    bool Capture = false;
+    FString Target, Member, Event;
     auto String = [&](const TCHAR* Key, FString& Out)
     {
         return Object->HasTypedField<EJson::String>(Key) && Object->TryGetStringField(Key, Out);
     };
-    if (!FFileHelper::LoadFileToString(Source, *File) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source), Object) ||
-        !Object.IsValid() || !String(TEXT("generator"), Kind) || !Kind.Equals(TEXT("watch"), ESearchCase::CaseSensitive) ||
-        !String(TEXT("entry"), Scene) || !Scene.Equals(Entry, ESearchCase::CaseSensitive) ||
-        !String(TEXT("target"), Target) || !String(TEXT("member"), Member) || !Identifier(Member) ||
+    if (!String(TEXT("target"), Target) || !String(TEXT("member"), Member) || !Identifier(Member) ||
         (Object->HasField(TEXT("event")) && (!String(TEXT("event"), Event) || !Identifier(Event))) ||
         (Object->HasField(TEXT("capture")) && (!Object->HasTypedField<EJson::Boolean>(TEXT("capture")) ||
             !Object->TryGetBoolField(TEXT("capture"), Capture))) || (Capture && Event.IsEmpty()))
     {
-        UE_LOG(LogDRGWatch, Error, TEXT("%s: expected generator=watch, entry=%s, target, member and optional event; capture must be boolean and requires an event when true"), *File, *Entry);
+        UE_LOG(LogDRGWatch, Error, TEXT("Expected target, member and optional event; capture requires an event"));
         return false;
     }
     if (!ResolveTarget(Target, Mod))
@@ -118,14 +112,53 @@ static bool ReadRecipe(const FString& Id, const FString& Entry, Recipe& Mod)
             return false;
         }
     }
+    return true;
+}
+
+static bool ReadRecipe(const FString& Id, const FString& Entry, TArray<Recipe>& Sources)
+{
+    const FString File = FPaths::ProjectDir() / TEXT("Mods") / (Id + TEXT(".json"));
+    FString Source, Kind, Scene;
+    TSharedPtr<FJsonObject> Object;
+    if (!FFileHelper::LoadFileToString(Source, *File) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source), Object) ||
+        !Object.IsValid() || !Object->TryGetStringField(TEXT("generator"), Kind) ||
+        !Object->TryGetStringField(TEXT("entry"), Scene) || !Scene.Equals(Entry, ESearchCase::CaseSensitive)) return false;
     const FString Root = TEXT("/Game/") + Id + TEXT("/");
-    Mod.Id = Id;
-    Mod.EntryPath = Root + Entry;
-    Mod.PanelPath = Root + TEXT("WBP_Watch");
-    if (Capture)
+    const bool Trace = Kind.Equals(TEXT("trace"), ESearchCase::CaseSensitive);
+    const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+    if (Trace)
     {
-        Mod.RecordPath = Root + TEXT("SG_WatchEvents");
-        DescribeCapture(Mod);
+        if (!Object->TryGetArrayField(TEXT("sources"), Items) || Items->Num() < 2 || Items->Num() > 8) return false;
+    }
+    else if (!Kind.Equals(TEXT("watch"), ESearchCase::CaseSensitive)) return false;
+    const int32 Count = Trace ? Items->Num() : 1;
+    Sources.Reserve(Count);
+    for (int32 Index = 0; Index < Count; ++Index)
+    {
+        if (Trace && (*Items)[Index]->Type != EJson::Object) return false;
+        const auto& Config = Trace ? (*Items)[Index]->AsObject() : Object;
+        Recipe& Mod = Sources.AddDefaulted_GetRef();
+        Mod.Id = Id;
+        Mod.EntryPath = Root + Entry;
+        bool Capture = Trace;
+        if (Trace)
+        {
+            if (Config->Values.Num() != 4 || Config->HasField(TEXT("capture")) ||
+                !Config->TryGetStringField(TEXT("name"), Mod.Alias) || !Identifier(Mod.Alias, 40)) return false;
+            Mod.Prefix = FString::Printf(TEXT("T%d"), Index);
+        }
+        else Mod.PanelPath = Root + TEXT("WBP_Watch");
+        if (!ReadSource(Config, Mod, Capture)) return false;
+        for (int32 Other = 0; Other < Index; ++Other)
+        {
+            const auto& Prev = Sources[Other];
+            if (Prev.Alias == Mod.Alias || (Prev.Target == Mod.Target && Prev.Event == Mod.Event)) return false;
+        }
+        if (Capture)
+        {
+            Mod.RecordPath = Root + (Trace ? TEXT("SG_Trace") : TEXT("SG_WatchEvents"));
+            DescribeCapture(Mod);
+        }
     }
     return true;
 }
@@ -141,9 +174,22 @@ int32 UDRGWatchCommandlet::Main(const FString& Params)
         UE_LOG(LogDRGWatch, Error, TEXT("Expected -ModId=[A-Za-z][A-Za-z0-9_]{0,39} -Entry=InitCave|InitSpacerig [-Verify]"));
         return 1;
     }
-    Recipe Mod;
-    if (!ReadRecipe(Id, Entry, Mod)) return 1;
+    TArray<Recipe> Sources;
+    if (!ReadRecipe(Id, Entry, Sources))
+    {
+        UE_LOG(LogDRGWatch, Error, TEXT("Invalid watch or trace recipe: %s"), *Id);
+        return 1;
+    }
+    const Recipe& Mod = Sources[0];
     FFindInBlueprintSearchManager::Get();
+    if (!Mod.Prefix.IsEmpty())
+    {
+        const bool Checking = FParse::Param(*Params, TEXT("Verify"));
+        if (!(Checking ? VerifyTrace(Sources) : GenerateTrace(Sources))) return 1;
+        UE_LOG(LogDRGWatch, Display, TEXT("%s %s sources=%d"), Checking ? TEXT("DRG_TRACE_OK") : TEXT("DRG_TRACE_GENERATED"),
+            *Mod.EntryPath, Sources.Num());
+        return 0;
+    }
     if (FParse::Param(*Params, TEXT("Verify")))
     {
         if (!Verify(Mod)) return 1;

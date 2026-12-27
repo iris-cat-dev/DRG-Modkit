@@ -83,3 +83,40 @@ if ($LASTEXITCODE) { throw '请先核对来源、版本和接口' }
 - `build` / `generate` 的第二个 UE 进程在 `DRGHubCheck.cpp` 中执行重载后的真实蓝图。隔离世界先无玩家、再无宿主，然后用已加载类模拟宿主晚到，实际调用枚举、元数据、重复取页、按钮委托及存档读写，结束清理临时槽。查看 `Saved/Modkit/<ID>/Verify.log` 的 `DRG_HUB_OK`；`test` 另验跨模组复用声明、Cook 导入和切换模式。`verify` 只核对成品与记录。
 - **实机另验**：未装宿主有默认问候；装后 H 菜单只有一项；应用后立即变化，关菜单后可用单键重播，连续开关无重复；重启和进出场景能读回；禁用后重装宿主能恢复原偏好；恢复默认后重启仍为默认；房主、客机设置互不影响。检查不同分辨率、中文字体与焦点。若页面刚启动未出现，等本地玩家就绪后重新打开菜单，查集成后的入口和宿主是否都存在。
 - 回滚只停用自制包、重新集成并重启；不要顺手卸载其他模组依赖的 Hub，也不要删除整份存档。SDK 检查、宿主契约核验与真实游戏联调分别报告。
+
+## 从字段清单生成自己的设置页
+
+`starter` 的 `hub.settings` 可直接写入清单，也可在新建时传 `--modhub --settings <路径>`。后者**复制数组进清单**，不是构建时反复读外部文件。省略 `settings` 保留原四项问候示例；提供数组会替换这四项，不绑定示例重播键。仍生成同一组五个包，使用原社区 Hub 接口，不依赖 DRGLib。独立问候只在入口启动时显示，改参数不会重播。
+
+在根目录将下面内容保存为 UTF-8 `MinerFields.json`：
+
+```json
+[
+  {"key":"Enabled", "label":"启用提示", "type":"bool", "default":false},
+  {"key":"Offset", "label":"偏移", "type":"number", "min":-1.5, "max":20, "default":0.25},
+  {"key":"Notice", "label":"提示内容", "type":"text", "default":"矿工，准备好了吗？"},
+  {"key":"Anchor", "label":"位置", "type":"choice", "options":["顶部","底部"], "default":"底部"}
+]
+```
+
+```powershell
+./modkit.cmd new MinerFields --entry InitSpacerig --modhub --title "个人提示" --settings .\MinerFields.json
+./modkit.cmd build MinerFields
+./modkit.cmd verify MinerFields
+./modkit.cmd hub-preview MinerFields  # 需 GPU，输出 Saved/Modkit/MinerFields/HubPreview.png
+```
+
+数组按顺序生成 1–16 项，长页面可以滚动，预览图只含可见部分。`key` 以英文字母开头，后接英文字母、数字或下划线，最多 40 位，不区分大小写判重。`label` 为非空单行文字。每项只接受示例中该类型列出的键：
+
+| type | UMG 控件与约束 | 存档字段类型 |
+|---|---|---|
+| `bool` | CheckBox 开关，默认值只能用 `true` 或 `false` | Bool |
+| `number` | Slider 连续滑块，`min < max`，默认值在闭区间内。使用有限单精度数，边界转成 Float 后仍须有间距；显示最多六位小数 | Float |
+| `text` | EditableTextBox，默认值为单行字符串，可用空串 | String |
+| `choice` | ComboBoxString，2–16 个互不重复的非空单行选项，默认值必须是其中之一 | String，存值而非序号 |
+
+**接入业务蓝图**：以 manual 接管方法保留生成资产与原硬依赖，或从自有蓝图取得本机 `InitSpacerig`（洞穴用 `InitCave`），只绑定一次该对象的 `OnSettingsChanged` 事件分派器。绑定后若 `Preferences` 已有效先读一次；每次收到无参通知都重新从入口取 `Preferences` → `Setting_Enabled`、`Setting_Offset`、`Setting_Notice`、`Setting_Anchor`，不要缓存旧 SaveGame 实例。通知来自初始默认值就绪、成功载入、应用或重置。设置页自身就是消费者：`RefreshSettings` 接通知后调用 `ReadPreferences` 刷新 `Input_<key>`。若手动调用 `LoadPreferences`，成功时也会覆盖未提交的 UI 草稿。示例字段名不带玩法语义，需由业务蓝图决定如何显示提示，不能当作服务器权威参数。
+
+开关、滑块即时更新行内读数，按钮才提交。使用独立的 `DRGModkit_<ID>_settings1` 槽，UserIndex 0；写盘失败不会替换当前对象。读档时数值裁到当前范围，已移除的选项回到当前默认值。没有社区宿主只初始化默认值，不主动读旧档。不要把旧 `key` 复用于不同类型，改名不会自动迁移。
+
+`build` 的独立 UE 重载阶段用随机临时槽，依次检查真实控件与字段、修改与提交、把 UI 改回后仅靠读档通知恢复、旧范围及失效选项、重置再重载。查看 `Saved/Modkit/MinerFields/Verify.log` 中的 `DRG_SETTINGS_OK 4 fields` 和 `DRG_HUB_OK`。`./modkit.cmd test` 还在临时工程检查非法数组、重复键、错误默认值、Cook 后入口依赖和槽清理。没有运行第三方宿主；实际 H 菜单、文本输入焦点、重启读档及自有业务响应仍需单独实测。

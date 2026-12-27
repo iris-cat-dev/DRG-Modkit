@@ -16,6 +16,7 @@
 #include "Engine/Texture2D.h"
 #include "FindInBlueprintManager.h"
 #include "HAL/FileManager.h"
+#include "K2Node_BaseMCDelegate.h"
 #include "K2Node_CallFunction.h"
 #include "K2Node_Event.h"
 #include "K2Node_FunctionTerminator.h"
@@ -125,6 +126,8 @@ static void GraphNode(Writer& W, UEdGraphNode* Node)
         W.WriteValue(TEXT("function"), End->FunctionReference.GetMemberName().ToString());
     else if (const auto* Variable = Cast<UK2Node_Variable>(Node))
         W.WriteValue(TEXT("variable"), Variable->GetVarName().ToString());
+    else if (const auto* Delegate = Cast<UK2Node_BaseMCDelegate>(Node))
+        W.WriteValue(TEXT("delegateProperty"), Delegate->GetPropertyName().ToString());
     W.WriteArrayStart(TEXT("pins"));
     for (const UEdGraphPin* Pin : Node->Pins)
     {

@@ -68,7 +68,8 @@ static bool ReadRecipe(const FString& Id, FString& Message, DRGHub::Recipe* Hub)
         if (!Json->TryGetObjectField(TEXT("hub"), Config) ||
             !(*Config)->TryGetStringField(TEXT("title"), Hub->Title) ||
             !(*Config)->TryGetStringField(TEXT("author"), Hub->Author) ||
-            !(*Config)->TryGetStringField(TEXT("version"), Hub->Version)) return false;
+            !(*Config)->TryGetStringField(TEXT("version"), Hub->Version) ||
+            !DRGHub::ReadSettings(**Config, Hub->Settings)) return false;
     }
     return true;
 }
@@ -259,7 +260,7 @@ int32 UDRGStarterCommandlet::Main(const FString& Params)
     const FString ActorPath = Root + Entry;
     Hub.ActorPath = ActorPath;
     Hub.Root = Root;
-    Hub.Slot = TEXT("DRGModkit_") + ModId + TEXT("_v1");
+    Hub.Slot = TEXT("DRGModkit_") + ModId + (Hub.Settings.Num() ? TEXT("_settings1") : TEXT("_v1"));
     const FString WidgetPath = Root + TEXT("WBP_Greeting");
     FFindInBlueprintSearchManager::Get();
     if (FParse::Param(*Params, TEXT("Verify")))

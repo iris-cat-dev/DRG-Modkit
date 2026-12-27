@@ -212,3 +212,102 @@ $Pack.result.outputs | Where-Object role -eq 'mod-pak' | Format-List role,target
 - `awaiting-approval` / `ACTION_REQUIRED`：用原 `jobId` 查 `jobs watch`，据 `actionId` 查 `actions get`。只请用户处理工具要求的具体动作，说明目标、文件和风险；`--yes` 不能替代审批。完成后续查原任务。失败后先查 `mods get` 和 `profiles content-state`，不要反复添加。
 - 游戏占用：核实进程路径及归属。工具拒绝登记或部署时只暂停受影响的操作，不强退其他会话。并行继续不冲突的分析、核包和日志排查；说明实际错误与恢复条件，不要求重新确认整项测试。
 - 版本过期、配置繁忙、恢复中：停止写入，重新读取 Profile 的 `revision`、`contentRevision` 和设置的 `revision`，不要混用或手改数据库。守护进程连接异常先检查 `Invoke-Mint environment` 和 `Invoke-Mint doctor`。
+
+## 7. 用 `lab-*` 编排单包实验
+
+这些命令只管理 **本工程新建的副本**。从项目根目录运行；`ID` 是现有配方，实验 ID 用 1–40 位英数、下划线或非首位短横线，不复用旧 ID。一个实验对应一个独立目录、一个 MintCat 数据目录、一次零售进程。无游戏也可以跑下面第一段，不启动 MintCat/DRG：
+
+```powershell
+$R = 'Offline-' + [guid]::NewGuid().ToString('N')
+./modkit.cmd lab-create HelloMiner $R
+./modkit.cmd lab-report HelloMiner $R
+./modkit.cmd lab-clean HelloMiner $R            # 只预览
+./modkit.cmd lab-clean HelloMiner $R --apply    # 可逆移出
+./modkit.cmd lab-restore HelloMiner $R --apply
+# 反例：分别拒绝越界、空实验启动、释放未清理的副本
+./modkit.cmd lab-create HelloMiner ../outside
+./modkit.cmd lab-launch HelloMiner $R
+./modkit.cmd lab-purge HelloMiner $R --apply
+```
+
+`lab-create` 固定配方副本；已有成品时先按 `verify` 核包，再固定输入 PAK 和发布记录。不指定 `--source` 时可只用配方，`deployed`、`launched` 均为假。要实机测试，先确认授权和环境隔离，再创建**另一个**实验：
+
+```powershell
+$MC = (Resolve-Path -LiteralPath (Read-Host '发行目录下的 mintcat.exe')).Path
+$SourceRoot = Read-Host '干净 Steam DRG 安装根（不是 Paks）'
+$Version = Read-Host '已核实的游戏版本'
+$R = 'Solo-' + [guid]::NewGuid().ToString('N')
+$Dir = Join-Path $PWD "Saved/Modkit/Lab/HelloMiner/$R"
+$Data = Join-Path $Dir 'MintCat'
+./modkit.cmd verify HelloMiner
+./modkit.cmd lab-create HelloMiner $R --source $SourceRoot --game-version $Version
+./modkit.cmd lab-deploy HelloMiner $R --mintcat $MC --variant steam
+```
+
+只支持 Windows Steam Win64 的标准布局。只读源里的 `FSD`、`Engine` 和存在的 `FSD.exe`，不复制 `Saved`，不创建链接，不复用玩家安装；拒绝额外 PAK、已知加载器、重解析点或共享硬链接。需要足够空间和配套的 MintCat 1.0.0 发行目录。不要让其他软件在实验目录写入或同步。版本是操作者核对的值，另记实际程序 SHA-256。只测本地一个已核验的 PAK；不自动添加依赖，不提交在线下载，不接管原来的部署。
+
+### 仅由人执行的两道交互
+
+`lab-deploy` 把原请求、幂等键、任务 ID 和已返回的计划记在本机 `Saved/Modkit/LabIndex/HelloMiner/<实验 ID>.json`。遇到工具要求选择或批准会**非零退出**，不是部署完成。按终端输出的 `data-dir`、`jobId`、`actionId` 核对，超时后用同样命令续查原任务，不重复添加。下面是本机 1.0.0 的人工操作示例，不能交给代理自动确认。先读原动作：
+
+```powershell
+$ActionId = Read-Host '本次终端显示的 actionId'
+$Action = (& $MC --data-dir $Data --json actions get --action-id $ActionId | ConvertFrom-Json).result
+$Action | Format-List *
+```
+
+1. `select-file`：核对原 `mods.importLocal` 任务，只选择 `$Dir/Input/HelloMiner.pak`，核对其 SHA-256 等于本次 `Report.json` 的 `pak_sha256`。不要选择 `dist` 下可能被下一次构建替换的包。`mods importLocal` 本身不接收路径；在对应 UI 选择，或人工使用下面的 `selectedPath` 响应。完成后原样重跑 `lab-deploy`。
+2. `install-approval`：用新返回的 `actionId` **重新读取** `$Action`。逐项核对本次副本、计划 ID、计划哈希、配置、文件目标、原生代码风险与权限，拒绝不需要的内容。仅当人已决定批准，才在对应 UI 或下方明确回应；已在 UI 完成的动作不要再提交。
+
+```powershell
+if ($Action.state -ne 'pending' -or $Action.actionId -cne $ActionId) { throw '动作不可用' }
+switch ($Action.kind) {
+    'select-file' { $Response = @{selectedPath=(Resolve-Path "$Dir/Input/HelloMiner.pak").Path} }
+    'install-approval' { $Response = @{approved=$true} }
+    default { throw '不是本流程的动作' }
+}
+$Response
+if ((Read-Host '核对无误且本人同意后，手工输入完整 actionId') -cne $ActionId) { throw '未批准' }
+$Key = [guid]::NewGuid().ToString('N')
+@{actionId=$ActionId;expectedRevision=$Action.revision;response=$Response} |
+    ConvertTo-Json -Compress | & $MC --data-dir $Data --json actions approve --params-file - --idempotency-key $Key --yes
+```
+
+仅在第二道审批通过后运行：
+
+```powershell
+./modkit.cmd lab-deploy HelloMiner $R --mintcat $MC --approval-ref $ActionId
+./modkit.cmd lab-report HelloMiner $R
+```
+
+程序只对 `actions get` 已显示 `approved`、绑定本次计划且显式传入的引用调用 `install apply`，不调用 `actions approve`。按 `games list`、Profile 身份与内容版本、启用项、冲突、输入 SHA、设置和计划核对；计划仅允许在副本 Paks 或 Win64 下新增文件。核对 apply 成功、活动回执、安装目标、Profile、计划全部文件的实际 SHA-256 后才记为部署成功。CLI 版本不匹配、授权过期或安装处于恢复状态时，先查看原任务，不手工改登记或数据库。
+
+### 启动与记录
+
+确认测试账号、存档与云同步已和玩家环境隔离。前台命令直接启动该副本的 `FSD-Win64-Shipping.exe`，检查程序路径和创建时间，使用私有 `-UserDir`、`-abslog`、窗口模式；默认单机 `-nosteam`。这些参数不是系统级沙箱；如该版本强制跳转 Steam、另开进程或忽略存档重定向，停止该实测，不去接管其他 PID。联机仅在独立测试账号、云同步隔离且用户要求时，用不同实验 ID 分别追加 `--role host --session Team01 --isolated-account` 和 `--role client --session Team01 --isolated-account`，实际私有组队、场景和网络角色仍须取证。
+
+```powershell
+./modkit.cmd lab-launch HelloMiner $R
+# 另开终端，设同一个 $R，执行后切到本次游戏窗口，可重复采集
+./modkit.cmd lab-capture HelloMiner $R --delay 5
+./modkit.cmd lab-capture HelloMiner $R --logs-only
+# 从游戏内退出，等待原终端记录退出码，再生成报告
+./modkit.cmd lab-report HelloMiner $R
+```
+
+截图仅用 `PrintWindow` 取匹配前台进程的客户区，不截桌面；独占全屏、黑屏或硬件加速不兼容时改窗口模式，人工复核画面。日志、转储和存档只读本次新建 `User` 与 `Game/FSD/Saved` 下新写的 `.log`、`Crashes`、`.dmp/.mdmp/.wer` 和 `SaveGames` 的 `.sav`。退出自动收集，可用 `--logs-only` 补采迟到的崩溃文件。不要强关等候退出的终端；缺失进程退出记录不会被当作正常退出。程序不发送游戏输入、不更改账号配置、不结束任何其他进程。
+
+`Saved/Modkit/Lab/<ID>/<实验 ID>/Report.json` 包含 `pak_sha256`、版本、部署回执、`deployed_files`、角色和场次、进程身份、开始和退出时间、退出码、`evidence`（类型、原位置、相对取证路径、SHA-256、源修改纳秒与 UTC 采集时间）。`lab-report` 复查本地原始记录与文件；`commands.lab.verified_report(ID, run_id)` 还要求已生成报告与登记相符。`deployed`/`launched` 表示历史事实，不是当前在运行或业务通过；空现场、无截图或无日志均不能据此判定通过。记录是本地校验，不是防恶意篡改的签名。目录可能含隐私、存档和第三方内容，不纳入发布包。
+
+### 退出后的回滚与释放空间
+
+```powershell
+./modkit.cmd lab-clean HelloMiner $R
+./modkit.cmd lab-clean HelloMiner $R --apply
+./modkit.cmd lab-restore HelloMiner $R         # 预览；需要还原时加 --apply，不要再 purge
+./modkit.cmd lab-purge HelloMiner $R           # 另一选择：只预览永久释放的文件、字节数
+# 仅确认完全不再需要这个游戏副本时：
+./modkit.cmd lab-purge HelloMiner $R --apply
+```
+
+`clean` 把已登记的输入、原版副本文件与本次安装文件移至同一实验 `Retired/`，保留未知文件、目录、用户数据、证据和 MintCat 数据，不递归删目录或更改原安装；不是对玩家安装执行卸载，也不直接释放空间。`restore` 只移回同一实验，目标已占用则拒绝；不能在旧实验重开第二场。`purge --apply` 仅在已 `clean` 后，永久删除移出区中创建时登记且仍未变更的原版文件；保留启动程序、输入、部署文件、回执和取证，**开始释放后不可 restore**。均先全量检查归属、路径、链接、文件标识和 SHA，执行前逐项再检查；中断后以同一子命令 `--apply` 续做。状态损坏、文件变化、进程退出未记录或安装未决时不要强删目录，保留原始资料核对。

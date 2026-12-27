@@ -6,11 +6,12 @@ from pathlib import Path
 
 from analysis.assets import analyze, catalog
 from analysis.hub import check_hub
+from commands import acceptance, history, hud, lab, lifecycle, locale, project, release, trace
 from commands.discovery import lookup, skills
 from commands.editor import hub_preview, inspect_asset, references, virtual
-from core.engine import ROOT, WORK, check_modules, commandlet, compile_editor, doctor, engine_dir, exclusive
+from core.engine import ROOT, WORK, check_modules, commandlet, compile_editor, doctor, engine_dir, exclusive, read_json
 from core.mod import ENTRIES, GENERATORS, Mod, check_probe, check_starter, json_text, media_assets, write_recipe
-from packaging.handoff import handoff
+from packaging.handoff import handoff, seal_editor
 from packaging.pack import package, verify
 
 
@@ -18,6 +19,8 @@ def parse():
     parser = argparse.ArgumentParser(prog='modkit.cmd', description='DRG UE 4.27.2 蓝图模组工具包')
     commands = parser.add_subparsers(dest='task', required=True)
     commands.add_parser('doctor', help='检查引擎、预编译模块和 repak')
+    for module in (project, history, lifecycle, acceptance, lab, hud, locale, trace, release):
+        module.register(commands)
     commands.add_parser('skills', help='列出或读取 AI 技能').add_argument('name', nargs='?')
     wiki = commands.add_parser('wiki', help='联网查 DRG Wiki 的名称与机制候选，不写入工程')
     wiki.add_argument('query', help='公开游戏词，例如 喷子 或 \"Grappling Hook\"')
@@ -33,6 +36,7 @@ def parse():
     new.add_argument('--title', help='Mod Hub 标题，默认使用 ID')
     new.add_argument('--author', help='Mod Hub 作者，默认 Local')
     new.add_argument('--version', help='Mod Hub 版本，默认 1.0.0')
+    new.add_argument('--settings', type=Path, help='--modhub 自定义设置的 JSON 数组')
     for task, help_text in [('new-watch', '新建游戏内只读数值与事件面板'),
                             ('new-peer', '新建双端复制验证探针')]:
         probe = commands.add_parser(task, help=help_text)
@@ -101,7 +105,8 @@ def parse():
     cooked.add_argument('source', help='/Game/包名 或散文件路径')
     cooked.add_argument('--pak', help='本地 PAK；省略时读取 DRG_STOCK_PAK 或 Steam')
     cooked.add_argument('--kms', action='store_true', help='额外导出蓝图 Kismet 文本')
-    commands.add_parser('compile', help='修改 C++ 后重编 FSDEditor Win64 Development')
+    compile_cmd = commands.add_parser('compile', help='修改 C++ 后重编 FSDEditor Win64 Development')
+    compile_cmd.add_argument('--template', action='store_true', help='维护者确认公共源码后登记交接用 DLL 指纹')
     run = commands.add_parser('run', help='执行 UE Commandlet，后续参数原样传给 UE')
     run.add_argument('name')
     run.add_argument('flags', nargs=argparse.REMAINDER)
@@ -112,6 +117,8 @@ def parse():
 def main():
     args = parse()
     task = args.task
+    if hasattr(args, 'handler'):
+        return args.handler(args)
     if task == 'doctor':
         return doctor()
     if task == 'skills':
@@ -129,8 +136,10 @@ def main():
             recipe['hub'] = {'title': args.id if args.title is None else args.title,
                              'author': 'Local' if args.author is None else args.author,
                              'version': '1.0.0' if args.version is None else args.version}
-        elif any(value is not None for value in (args.title, args.author, args.version)):
-            raise ValueError('--title、--author 和 --version 需要搭配 --modhub。')
+            if args.settings is not None:
+                recipe['hub']['settings'] = read_json(args.settings)
+        elif any(value is not None for value in (args.title, args.author, args.version, args.settings)):
+            raise ValueError('--title、--author、--version 和 --settings 需要搭配 --modhub。')
         check_starter(recipe)
         return write_recipe(args.id, recipe)
     if task in ('new-watch', 'new-peer'):
@@ -191,7 +200,10 @@ def main():
             if args.pak or args.target_pak:
                 raise ValueError('仅 patch 清单允许指定 --pak 或 --target-pak。')
         if task == 'compile':
-            return compile_editor()
+            compile_editor()
+            if args.template:
+                seal_editor()
+            return
         check_modules(engine_dir())
         if task == 'test':
             from tests.regression import regression

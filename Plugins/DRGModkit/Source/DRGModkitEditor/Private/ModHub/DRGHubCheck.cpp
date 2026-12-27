@@ -3,9 +3,11 @@
 #include "Components/Button.h"
 #include "Components/CheckBox.h"
 #include "Components/ComboBoxString.h"
+#include "Components/EditableTextBox.h"
 #include "Components/InputComponent.h"
 #include "Components/InputKeySelector.h"
 #include "Components/Slider.h"
+#include "Components/TextBlock.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LatentActionManager.h"
 #include "Engine/LocalPlayer.h"
@@ -48,22 +50,163 @@ static UClass* Reload(const FString& Path)
     return BP && BP->Status != BS_Error ? BP->GeneratedClass : nullptr;
 }
 
-static bool CheckPage(UUserWidget* Page, AActor* Actor, const FString& Slot)
+static float EditedNumber(const Setting& Item)
+{
+    return Item.Initial == Item.Maximum ? Item.Minimum : Item.Maximum;
+}
+
+static FString EditedText(const Setting& Item)
+{
+    if (Item.Kind == SettingKind::Text) return Item.DefaultText.IsEmpty() ? TEXT("矿工 42") : TEXT("");
+    return Item.Options[Item.Options[0] == Item.DefaultText ? 1 : 0];
+}
+
+// Compare both live state and controls. Never call ReadPreferences here: refresh must come from the dispatcher.
+static bool Matches(UUserWidget* Page, UObject* Data, const Setting& Item, bool Edited)
+{
+    UWidget* Control = Page->GetWidgetFromName(Item.Input);
+    if (Item.Kind == SettingKind::Toggle)
+    {
+        auto* Property = FindFProperty<FBoolProperty>(Data->GetClass(), Item.Field);
+        auto* Check = Cast<UCheckBox>(Control);
+        auto* Label = Cast<UTextBlock>(Page->GetWidgetFromName(Item.Display));
+        const bool Expected = Item.Checked != Edited;
+        return Property && Check && Label && Property->GetPropertyValue_InContainer(Data) == Expected &&
+            Check->IsChecked() == Expected && Label->GetText().ToString() == (Expected ? TEXT("已开启") : TEXT("已关闭"));
+    }
+    if (Item.Kind == SettingKind::Number)
+    {
+        auto* Property = FindFProperty<FFloatProperty>(Data->GetClass(), Item.Field);
+        auto* Slider = Cast<USlider>(Control);
+        auto* Label = Cast<UTextBlock>(Page->GetWidgetFromName(Item.Display));
+        float Expected = Edited ? EditedNumber(Item) : Item.Initial;
+        return Property && Slider && Label && !Label->GetText().IsEmpty() && Slider->MinValue == Item.Minimum &&
+            Slider->MaxValue == Item.Maximum && Slider->GetValue() == Expected &&
+            Property->GetPropertyValue_InContainer(Data) == Expected;
+    }
+    auto* Property = FindFProperty<FStrProperty>(Data->GetClass(), Item.Field);
+    FString Expected = Edited ? EditedText(Item) : Item.DefaultText;
+    if (!Property || Property->GetPropertyValue_InContainer(Data) != Expected) return false;
+    if (Item.Kind == SettingKind::Text)
+    {
+        auto* Text = Cast<UEditableTextBox>(Control);
+        return Text && Text->GetText().ToString() == Expected;
+    }
+    auto* Choices = Cast<UComboBoxString>(Control);
+    if (!Choices || Choices->GetOptionCount() != Item.Options.Num() || Choices->GetSelectedOption() != Expected) return false;
+    for (int32 I = 0; I < Item.Options.Num(); ++I)
+        if (Choices->GetOptionAtIndex(I) != Item.Options[I]) return false;
+    return true;
+}
+
+static bool CheckSettings(const Recipe& Mod, UUserWidget* Page, AActor* Actor, const FString& Slot,
+    UButton* Commit, UButton* Reset)
+{
+    auto CheckAll = [&](bool Edited)
+    {
+        auto* Data = Object(Actor, "Preferences");
+        if (!Data) return false;
+        for (const Setting& Item : Mod.Settings)
+            if (!Matches(Page, Data, Item, Edited)) return Fail(*Item.Key);
+        return true;
+    };
+    if (!CheckAll(false)) return Fail(TEXT("custom defaults"));
+    auto Edit = [&](bool Edited)
+    {
+        for (const Setting& Item : Mod.Settings)
+        {
+            UWidget* Control = Page->GetWidgetFromName(Item.Input);
+            if (Item.Kind == SettingKind::Toggle)
+            {
+                auto* Check = CastChecked<UCheckBox>(Control);
+                Check->SetIsChecked(Item.Checked != Edited);
+                Check->OnCheckStateChanged.Broadcast(Check->IsChecked());
+            }
+            else if (Item.Kind == SettingKind::Number)
+            {
+                auto* Slider = CastChecked<USlider>(Control);
+                Slider->SetValue(Edited ? EditedNumber(Item) : Item.Initial);
+                CastChecked<UTextBlock>(Page->GetWidgetFromName(Item.Display))->SetText(FText::GetEmpty());
+                Slider->OnValueChanged.Broadcast(Slider->GetValue());
+            }
+            else if (Item.Kind == SettingKind::Text)
+                CastChecked<UEditableTextBox>(Control)->SetText(FText::AsCultureInvariant(Edited ? EditedText(Item) : Item.DefaultText));
+            else
+                CastChecked<UComboBoxString>(Control)->SetSelectedOption(Edited ? EditedText(Item) : Item.DefaultText);
+        }
+    };
+    Edit(true);
+    if (Game::DoesSaveGameExist(Slot, 0)) return Fail(TEXT("wrote draft before commit"));
+    for (const Setting& Item : Mod.Settings)
+    {
+        if (Item.Kind != SettingKind::Toggle && Item.Kind != SettingKind::Number) continue;
+        auto* Label = CastChecked<UTextBlock>(Page->GetWidgetFromName(Item.Display));
+        if (Label->GetText().IsEmpty() || (Item.Kind == SettingKind::Toggle &&
+            Label->GetText().ToString() != (Item.Checked ? TEXT("已关闭") : TEXT("已开启"))))
+            return Fail(TEXT("live control delegate"));
+    }
+    Commit->OnClicked.Broadcast();
+    if (!Game::DoesSaveGameExist(Slot, 0) || !CheckAll(true)) return Fail(TEXT("custom commit"));
+    auto ReloadAndCheck = [&](bool Edited)
+    {
+        UObject* Before = Object(Actor, "Preferences");
+        Edit(!Edited);
+        Run(Actor, "LoadPreferences");
+        return Object(Actor, "Preferences") != Before && CheckAll(Edited);
+    };
+    if (!ReloadAndCheck(true)) return Fail(TEXT("custom reload or OnSettingsChanged"));
+
+    // Simulate an old range and a removed choice without modifying the live preferences.
+    auto* Stale = Game::LoadGameFromSlot(Slot, 0);
+    if (!Stale) return Fail(TEXT("custom slot"));
+    bool Changed = false;
+    for (const Setting& Item : Mod.Settings)
+    {
+        if (Item.Kind == SettingKind::Number)
+        {
+            auto* Value = FindFProperty<FFloatProperty>(Stale->GetClass(), Item.Field);
+            if (!Value) return Fail(*Item.Key);
+            Value->SetPropertyValue_InContainer(Stale, MAX_flt);
+            Changed = true;
+        }
+        if (Item.Kind == SettingKind::Choice)
+        {
+            auto* Value = FindFProperty<FStrProperty>(Stale->GetClass(), Item.Field);
+            if (!Value) return Fail(*Item.Key);
+            Value->SetPropertyValue_InContainer(Stale, FString());
+            Changed = true;
+        }
+    }
+    if (Changed)
+    {
+        if (!Game::SaveGameToSlot(Stale, Slot, 0)) return Fail(TEXT("write previous settings"));
+        Run(Actor, "LoadPreferences");
+        UObject* Data = Object(Actor, "Preferences");
+        if (!Data) return Fail(TEXT("recover settings"));
+        for (const Setting& Item : Mod.Settings)
+        {
+            if (Item.Kind == SettingKind::Number && !Matches(Page, Data, Item, Item.Initial != Item.Maximum))
+                return Fail(TEXT("range clamp"));
+            if (Item.Kind == SettingKind::Choice && !Matches(Page, Data, Item, false)) return Fail(TEXT("retired option"));
+        }
+    }
+    Edit(true);
+    Reset->OnClicked.Broadcast();
+    if (!CheckAll(false) || !ReloadAndCheck(false)) return Fail(TEXT("custom reset or persistence"));
+    UE_LOG(LogTemp, Display, TEXT("DRG_SETTINGS_OK %d fields, edit, commit, notify, reload, reset"), Mod.Settings.Num());
+    return true;
+}
+
+static bool CheckPage(const Recipe& Mod, UUserWidget* Page, AActor* Actor, const FString& Slot)
 {
     FText Label;
     Run(Page, "GetPageInfo", &Label);
     bool Stretch = false;
     Run(Page, "GetContainerMode", &Stretch);
     if (Label.IsEmpty() || !Stretch) return Fail(TEXT("page metadata"));
-    auto* Check = Cast<UCheckBox>(Page->GetWidgetFromName("ShowBox"));
-    auto* Alpha = Cast<USlider>(Page->GetWidgetFromName("AlphaSlider"));
-    auto* Colors = Cast<UComboBoxString>(Page->GetWidgetFromName("ColorMenu"));
-    auto* Key = Cast<UInputKeySelector>(Page->GetWidgetFromName("ReplayKey"));
     auto* Commit = Cast<UButton>(Page->GetWidgetFromName("SaveButton"));
     auto* Reset = Cast<UButton>(Page->GetWidgetFromName("ResetButton"));
-    if (!Check || !Alpha || !Colors || !Key || !Commit || !Reset || !Check->IsChecked() ||
-        Colors->GetOptionCount() != 3 || Colors->GetSelectedIndex() != 0 || Object(Page, "LocalEntry") != Actor)
-        return Fail(TEXT("widget initialization or initial values"));
+    if (!Commit || !Reset || Object(Page, "LocalEntry") != Actor) return Fail(TEXT("widget initialization"));
     if (FParse::Param(FCommandLine::Get(), TEXT("HubPreview")))
     {
         FWidgetRenderer Preview(false);
@@ -73,6 +216,13 @@ static bool CheckPage(UUserWidget* Page, AActor* Actor, const FString& Slot)
         TUniquePtr<FArchive> Output(IFileManager::Get().CreateFileWriter(*File));
         if (!Texture || !Output || !FImageUtils::ExportRenderTarget2DAsPNG(Texture, *Output)) return Fail(TEXT("preview render"));
     }
+    if (Mod.Settings.Num()) return CheckSettings(Mod, Page, Actor, Slot, Commit, Reset);
+    auto* Check = Cast<UCheckBox>(Page->GetWidgetFromName("ShowBox"));
+    auto* Alpha = Cast<USlider>(Page->GetWidgetFromName("AlphaSlider"));
+    auto* Colors = Cast<UComboBoxString>(Page->GetWidgetFromName("ColorMenu"));
+    auto* Key = Cast<UInputKeySelector>(Page->GetWidgetFromName("ReplayKey"));
+    if (!Check || !Alpha || !Colors || !Key || !Check->IsChecked() || Colors->GetOptionCount() != 3 ||
+        Colors->GetSelectedIndex() != 0) return Fail(TEXT("initial values"));
     Check->SetIsChecked(false);
     Alpha->SetValue(.48f);
     Colors->SetSelectedIndex(1);
@@ -176,7 +326,7 @@ bool Verify(const Recipe& Mod)
     auto* Page = First.Num() == 1 ? Cast<UUserWidget>(First[0].GetObject()) : nullptr;
     if (!Page || !Page->GetClass()->ImplementsInterface(PageAPI) || Second.Num() != 1 || Second[0].GetObject() != Page)
         return Fail(TEXT("page missing, duplicated, or does not implement IHubPageWidget"));
-    if (!CheckPage(Page, Actor, Slot)) return false;
+    if (!CheckPage(Mod, Page, Actor, Slot)) return false;
     UE_LOG(LogTemp, Display, TEXT("DRG_HUB_OK standalone, late discovery, one actor/page, controls, SaveGame, live update, reset"));
     return true;
 }

@@ -128,7 +128,8 @@ def commandlet(name, log, *args, marker=None, project=PROJECT):
     if name.lower() == 'pythonscript':
         plugins += ',PythonScriptPlugin,EditorScriptingUtilities'
     cmd = [str(editor_binary()), str(project), '-run=' + name, '-unattended', '-nop4', '-nosplash', '-nosound',
-           '-UTF8Output', '-NoLoadStartupPackages', '-EnablePlugins=' + plugins,
+           # Installed UE uses a single writable Boot.ddc across otherwise isolated FSD projects.
+           '-DDCNoSaveBoot', '-UTF8Output', '-NoLoadStartupPackages', '-EnablePlugins=' + plugins,
            '-abslog=' + log.as_posix(), *args]
     if log.exists():
         log.unlink()

@@ -27,13 +27,15 @@
 ## 维护入口
 
 - `Tools/modkit.py` 负责命令解析与调度。`Tools/commands/` 放检索、Wiki 和编辑器操作，`Tools/core/` 管工程路径、UE、清单和 PAK 约定，`Tools/analysis/` 管资产与接口分析，`Tools/packaging/` 管构建、验包和交接。
+- 长期业务开发用 `project-new ID --empty` 或 `--from-current`，在独立工程内工作；`project-export ID` 交接可重建源码，`handoff` 只交接公共模板。历史版本与变更用 `mod-history`、`pak-diff`。发布先做 `release-check --preflight`，不把本地归档或公开 JSON 比对当作线上发布。
 - 编辑器实现位于 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`。共用建图工具放 `Common/`，普通入口放 `Blueprint/`，社区设置页放 `ModHub/`，只读观测与事件采集放 `Watch/`，双端探针放 `Peer/`，自有音效和静态模型导入放 `Media/`，检查与虚拟声明分别放 `Inspect/`、`Virtual/`。
-- 变更工具布局时，同步维护 `Tools/packaging/handoff.py` 的交接清单和 `Tools/tests/` 中的隔离回归。`Mods/` 放可构建的清单，`Examples/` 放独立练习输入。
+- 原生面板、本地化、退场验证分别在 `Private/Hud`、`Private/Locale`、`Private/Lifecycle`。新增公共源码、文档或脚本同步维护 `Tools/packaging/Template.json` 与 `Tools/tests/` 中的隔离回归；确认公共编辑器不含业务代码后执行 `compile --template` 登记指纹。`Mods/` 放可构建的清单，`Examples/` 放独立练习输入。
 
 ## 开发约束
 
 - 唯一工程名 `FSD`，Windows UE 4.27.2。`Source/FSD`、`FSDEngine` 用于反射，不等于零售实现。`Plugins/DRGModkit` 只在编辑器执行。零售玩法要落在蓝图、数据及真实游戏已有类型上。
 - 首次用 UE 构建或环境变化时运行 `doctor`，改 C++ 后 `compile`、重生成再 Cook。手改用 `manual`。只读调查和互不影响的工作可并行；同一工程占用 `Editor.lock` 的命令串行，不删锁或未知资产绕过检查。
+- 业务验收以 `acceptance-plan` 的场景和必过层为准；`lifecycle-check` 是静态排查，`lab-*` 用专有场次取证，`acceptance-collect` 与 `acceptance-report` 核对实际记录。实机读数、同进程重进、双端迟加入分别取证。实验清理先预览，仅操作已登记且未变化的文件。
 - 按请求的最终目标执行必要步骤，不逐步索要授权。只搜不下载，只出包不部署。**用户要求实机测试时，可直接准备隔离环境、部署测试包、启动或重启本次测试实例、进任务取证并回滚**。按 [MintCat 手册](docs/reference/MintCat-CLI.md) 核对实际安装目录、Profile 和存档隔离；默认单机，不动常用档、现有整合包或其他实例。工具要求人工操作时只交接该步，不替用户审批。
 - 零售 `analyze` 与编辑器 `inspect` 分开。`Saved` 中的零售报告、虚拟声明、私有素材和本机 `.env` 均不得发布。游戏同路径覆盖不会合并，列明每个覆盖和版本风险。
 - 发布时给出成品、SHA-256、必要的复验命令和未测范围。`test` 测模板；业务功能另做定向验收。仅 SDK 成功不能声称实机、多人、画面或音效通过。

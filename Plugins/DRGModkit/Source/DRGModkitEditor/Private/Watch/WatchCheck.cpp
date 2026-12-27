@@ -127,7 +127,7 @@ static bool CheckSample(const Recipe& Mod, UObject* Record, UObject* Source, voi
 {
     auto Matches = [&](FName Name, FName Type, const void* Expected)
     {
-        auto* Field = FindFProperty<FArrayProperty>(Record->GetClass(), Name);
+        auto* Field = FindFProperty<FArrayProperty>(Record->GetClass(), Mod.Key(Name));
         if (!Field || Field->Inner->GetID() != Type) return false;
         FScriptArrayHelper Column(Field, Field->ContainerPtrToValuePtr<void>(Record));
         return Column.Num() == FMath::Min(Seq, Capacity) &&
@@ -170,7 +170,7 @@ static bool CheckSample(const Recipe& Mod, UObject* Record, UObject* Source, voi
 
 static bool ExportCapture(const Recipe& Mod, const FString& Slot, UObject* Record, int32 Total)
 {
-    if (Total == 0)
+    if (Total == 0 && Mod.Prefix.IsEmpty())
     {
         UE_LOG(LogTemp, Display, TEXT("Watch SDK: no target broadcast; event capture not exercised, no file exported"));
         return !Game::DoesSaveGameExist(Slot, 0);
@@ -184,9 +184,10 @@ static bool ExportCapture(const Recipe& Mod, const FString& Slot, UObject* Recor
     auto* Count = FindFProperty<FIntProperty>(Saved->GetClass(), "WatchTotal");
     if (!Count || Count->GetPropertyValue_InContainer(Saved) != Total) return false;
     const FString Folder = FPaths::ProjectSavedDir() / TEXT("Modkit") / Mod.Id;
-    const FString Output = Folder / TEXT("WatchEvents.sav");
+    const FString Output = Folder / (Mod.Prefix.IsEmpty() ? TEXT("WatchEvents.sav") : TEXT("Trace.sav"));
     if (!IFileManager::Get().MakeDirectory(*Folder, true) || !FFileHelper::SaveArrayToFile(Bytes, *Output)) return false;
-    UE_LOG(LogTemp, Display, TEXT("DRG_WATCH_CAPTURE_OK broadcasts=%d %s"), Total, *Output);
+    UE_LOG(LogTemp, Display, TEXT("%s broadcasts=%d %s"), Mod.Prefix.IsEmpty() ? TEXT("DRG_WATCH_CAPTURE_OK") :
+        TEXT("DRG_TRACE_CAPTURE_OK"), Total, *Output);
     return true;
 }
 
@@ -353,6 +354,163 @@ static bool Exercise(UWorld* World, UClass* Entry, const Recipe& Mod, const FStr
     if (Record && (Timers.TimerExists(SaveHandle) || Object("WatchRecord") || !ExportCapture(Mod, Slot, Record, Total)))
         return Fail(TEXT("capture release, final flush or save round trip"));
     return true;
+}
+
+static bool ExerciseTrace(UWorld* World, UClass* Entry, const TArray<Recipe>& Sources, const FString& Slot)
+{
+    const auto& First = Sources[0];
+    auto* Actor = World->SpawnActor<AActor>(Entry);
+    auto* SlotField = FindFProperty<FStrProperty>(Entry, "WatchSlot");
+    auto* Origin = FindFProperty<FStrProperty>(Entry, "TraceOrigin");
+    if (!Actor || Actor->HasActorBegunPlay() || !SlotField || !Origin ||
+        SlotField->GetPropertyValue_InContainer(Actor) != First.Slot() ||
+        Origin->GetPropertyValue_InContainer(Actor) != TEXT("Game")) return Fail(TEXT("trace SDK slot isolation"));
+    SlotField->SetPropertyValue_InContainer(Actor, Slot);
+    Origin->SetPropertyValue_InContainer(Actor, TEXT("SDK"));
+    Actor->DispatchBeginPlay();
+    auto Object = [&](FName Name)
+    {
+        auto* Field = FindFProperty<FObjectPropertyBase>(Entry, Name);
+        return Field ? Field->GetObjectPropertyValue_InContainer(Actor) : nullptr;
+    };
+    auto* Record = Object("WatchRecord");
+    if (!Record || !Game::DoesSaveGameExist(Slot, 0)) return Fail(TEXT("trace initial empty slot"));
+    auto Text = [&](FName Name)
+    {
+        auto* Field = FindFProperty<FStrProperty>(Record->GetClass(), Name);
+        return Field ? Field->GetPropertyValue_InContainer(Record) : FString();
+    };
+    FGuid Session;
+    if (!FGuid::ParseExact(Text("TraceSession"), EGuidFormats::Digits, Session) || !Session.IsValid() ||
+        Text("TraceOrigin") != TEXT("SDK") || Text("WatchSide") != TEXT("Standalone") ||
+        Text("TraceEntry") != FPackageName::GetLongPackageAssetName(First.EntryPath)) return Fail(TEXT("trace identity"));
+    for (const Recipe& Mod : Sources)
+    {
+        if (Text(Mod.Key("WatchName")) != Mod.Alias || Text(Mod.Key("WatchClass")) != Mod.Target->GetPathName() ||
+            Text(Mod.Key("WatchMember")) != Mod.Member.ToString() || Text(Mod.Key("WatchEvent")) != Mod.Event->GetName() ||
+            Text(Mod.Key("WatchSignature")) != Mod.Signature) return Fail(TEXT("trace source metadata"));
+    }
+
+    auto& Timers = World->GetTimerManager();
+    auto Handle = [&](FName Name)
+    {
+        auto* Field = FindFProperty<FStructProperty>(Entry, Name);
+        return Field ? *Field->ContainerPtrToValuePtr<FTimerHandle>(Actor) : FTimerHandle();
+    };
+    const auto RefreshTimer = Handle("WatchTimer"), SaveTimer = Handle("WatchSaveTimer");
+    if (!Timers.TimerExists(RefreshTimer) || !Timers.TimerExists(SaveTimer)) return Fail(TEXT("trace timers"));
+    auto Tick = [&](float Seconds) { ++GFrameCounter; Timers.Tick(Seconds); };
+    Tick(0.f);
+    auto* PC = World->SpawnActor<APlayerController>();
+    if (!PC) return Fail(TEXT("trace local player"));
+    auto* Local = NewObject<ULocalPlayer>(GEngine);
+    World->GetGameInstance()->AddLocalPlayer(Local, 0);
+    PC->SetPlayer(Local);
+    auto* State = World->SpawnActor<AGameStateBase>();
+    if (!State) return Fail(TEXT("trace game state"));
+    auto Signal = [](const Recipe& Mod, UObject* Target) -> const FMulticastScriptDelegate*
+    {
+        return Target ? Mod.Event->GetMulticastDelegate(Mod.Event->ContainerPtrToValuePtr<void>(Target)) : nullptr;
+    };
+    auto Bound = [&](const Recipe& Mod, UObject* Target)
+    {
+        const auto* Delegate = Signal(Mod, Target);
+        return Delegate && Delegate->Contains(Actor, Mod.Key("WatchTriggered"));
+    };
+    TArray<UObject*> Previous;
+    Previous.SetNumZeroed(Sources.Num());
+    int32 Global = 0;
+    for (int32 Round = 1; Round <= 2; ++Round)
+    {
+        auto* Pawn = World->SpawnActor<APawn>();
+        if (!Pawn) return Fail(TEXT("trace pawn"));
+        PC->SetPawn(Pawn);
+        auto* Scene = NewObject<USceneComponent>(Pawn);
+        Pawn->SetRootComponent(Scene);
+        Scene->RegisterComponent();
+        Tick(Period + .01f);
+        Tick(Period);
+        for (int32 Index = 0; Index < Sources.Num(); ++Index)
+        {
+            const Recipe& Mod = Sources[Index];
+            UObject* Target = Object(Mod.Key("WatchTarget"));
+            if ((Mod.Target == APawn::StaticClass() && Target != Pawn) ||
+                (Mod.Target == AGameStateBase::StaticClass() && Target != State) ||
+                (Mod.Target == APlayerController::StaticClass() && Target != PC) ||
+                ((Mod.Target == USceneComponent::StaticClass() || Mod.Target == UActorComponent::StaticClass()) && Target != Scene) ||
+                (Previous[Index] != Target && Bound(Mod, Previous[Index]))) return Fail(TEXT("trace target switch"));
+            Previous[Index] = Target;
+            if (!Target)
+            {
+                UE_LOG(LogTemp, Display, TEXT("Trace SDK: %s target unavailable, no broadcast"), *Mod.Alias);
+                continue;
+            }
+            const auto* Delegate = Signal(Mod, Target);
+            if (!Bound(Mod, Target) || Delegate->GetAllObjects().Num() != 1) return Fail(TEXT("trace isolated binding"));
+            World->TimeSeconds = float(++Global) * .25f;
+            Pawn->CustomTimeDilation = float(Round) + .125f;
+            Scene->SetComponentTickInterval(float(Round) + .5f);
+            FStructOnScope Args(Mod.Event->SignatureFunction);
+            FillArguments(Mod, Args.GetStructMemory(), Target, Global);
+            Delegate->ProcessMulticastDelegate<UObject>(Args.GetStructMemory());
+            if (!CheckSample(Mod, Record, Target, Args.GetStructMemory(), Round)) return Fail(TEXT("trace callback sample"));
+            auto* Seq = FindFProperty<FArrayProperty>(Record->GetClass(), Mod.Key("WatchSeq"));
+            if (!Seq || !Seq->Inner->IsA<FIntProperty>()) return Fail(TEXT("trace ordinal column"));
+            FScriptArrayHelper Values(Seq, Seq->ContainerPtrToValuePtr<void>(Record));
+            if (Values.Num() != Round || *reinterpret_cast<int32*>(Values.GetRawPtr(Round - 1)) != Global)
+                return Fail(TEXT("trace callback order"));
+        }
+        if (Round == 1)
+        {
+            Tick(Timers.GetTimerRemaining(SaveTimer) + .01f);
+            auto* Disk = Game::LoadGameFromSlot(Slot, 0);
+            auto* Total = Disk ? FindFProperty<FIntProperty>(Disk->GetClass(), "WatchTotal") : nullptr;
+            if (!Total || Total->GetPropertyValue_InContainer(Disk) != Global) return Fail(TEXT("trace periodic flush"));
+        }
+    }
+    Actor->RouteEndPlay(EEndPlayReason::LevelTransition);
+    for (int32 Index = 0; Index < Sources.Num(); ++Index)
+    {
+        const auto& Mod = Sources[Index];
+        if (Object(Mod.Key("WatchTarget")) || Object(Mod.Key("WatchNext")) || Bound(Mod, Previous[Index]))
+            return Fail(TEXT("trace delegate release"));
+    }
+    if (Timers.TimerExists(RefreshTimer) || Timers.TimerExists(SaveTimer) || Object("WatchRecord") ||
+        !ExportCapture(First, Slot, Record, Global)) return Fail(TEXT("trace cleanup and final flush"));
+    return true;
+}
+
+bool VerifyTrace(const TArray<Recipe>& Sources)
+{
+    const auto& First = Sources[0];
+    auto* BP = LoadObject<UBlueprint>(nullptr, *(First.EntryPath + TEXT(".") + FPackageName::GetLongPackageAssetName(First.EntryPath)));
+    auto* Record = LoadObject<UBlueprint>(nullptr, *(First.RecordPath + TEXT(".SG_Trace")));
+    if (!BP || !BP->GeneratedClass || BP->Status == BS_Error || BP->ParentClass != AActor::StaticClass() ||
+        !Record || !Record->GeneratedClass || Record->Status == BS_Error || Record->ParentClass != USaveGame::StaticClass())
+        return Fail(TEXT("trace entry or save class"));
+    UClass* Class = BP->GeneratedClass;
+    auto* Data = FindFProperty<FObjectPropertyBase>(Class, "WatchRecord");
+    if (!Data || Data->PropertyClass != Record->GeneratedClass) return Fail(TEXT("trace record reference"));
+    for (const auto& Mod : Sources)
+    {
+        auto* Field = FindFProperty<FObjectPropertyBase>(Class, Mod.Key("WatchTarget"));
+        auto* Callback = Class->FindFunctionByName(Mod.Key("WatchTriggered"));
+        if (!Field || Field->PropertyClass != Mod.Target || !Callback || !Callback->Script.Num())
+            return Fail(TEXT("trace target or callback bytecode"));
+    }
+    FEditorScriptExecutionGuard Guard;
+    auto* Instance = NewObject<UGameInstance>(GEngine);
+    Instance->InitializeStandalone(TEXT("DRGTraceCheck"));
+    auto* World = Instance->GetWorld();
+    World->InitializeActorsForPlay(FURL());
+    const FString Slot = TEXT("DRGTraceQA_") + FGuid::NewGuid().ToString();
+    const bool Passed = ExerciseTrace(World, Class, Sources, Slot);
+    Instance->Shutdown();
+    World->DestroyWorld(false);
+    GEngine->DestroyWorldContext(World);
+    World->MarkObjectsPendingKill();
+    if (Game::DoesSaveGameExist(Slot, 0) && !Game::DeleteGameInSlot(Slot, 0)) return Fail(TEXT("trace temporary slot"));
+    return Passed;
 }
 
 bool Verify(const Recipe& Mod)

@@ -48,6 +48,8 @@ def probe_regression(sdk, run):
     cfg['member'] = 'K2_DestroyActor'
     recipe.write_text(json_text(cfg), encoding='utf-8')
     run('generate', 'QAWatch', reject=True)
+    cfg['member'] = 'GetServerWorldTimeSeconds'
+    recipe.write_text(json_text(cfg), encoding='utf-8')
     require(sha256(content) == clean, '拒绝非只读函数后未恢复探针')
     run('new-peer', 'QAPeer')
     run('build', 'QAPeer')

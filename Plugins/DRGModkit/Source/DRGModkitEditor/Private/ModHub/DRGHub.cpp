@@ -1,5 +1,6 @@
 #include "DRGHub.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Dom/JsonObject.h"
 #include "K2Node_FunctionEntry.h"
 #include "K2Node_FunctionResult.h"
 #include "K2Node_MakeArray.h"
@@ -12,6 +13,81 @@ namespace DRGHub
 using namespace DRGModkit;
 
 static const FName VirtualMarker(TEXT("DRGModkitVirtual"));
+
+static bool ReadSetting(const FJsonObject& Data, Setting& Item)
+{
+    FString Kind;
+    if (!Data.TryGetStringField(TEXT("key"), Item.Key) || Item.Key.IsEmpty() || Item.Key.Len() > 40 ||
+        !Data.TryGetStringField(TEXT("label"), Item.Label) || Item.Label.TrimStartAndEnd().IsEmpty() ||
+        !Data.TryGetStringField(TEXT("type"), Kind)) return false;
+    for (int32 I = 0; I < Item.Key.Len(); ++I)
+    {
+        TCHAR C = Item.Key[I];
+        if ((C >= 'a' && C <= 'z') || (C >= 'A' && C <= 'Z')) continue;
+        if (!I || (C != '_' && !(C >= '0' && C <= '9'))) return false;
+    }
+    Item.Field = FName(*(TEXT("Setting_") + Item.Key));
+    Item.Input = FName(*(TEXT("Input_") + Item.Key));
+    Item.Display = FName(*(TEXT("Value_") + Item.Key));
+    if (Kind == TEXT("bool"))
+        return Data.Values.Num() == 4 && Data.HasTypedField<EJson::Boolean>(TEXT("default")) &&
+            Data.TryGetBoolField(TEXT("default"), Item.Checked);
+    if (Kind == TEXT("number"))
+    {
+        Item.Kind = SettingKind::Number;
+        double Low = 0, High = 0, Default = 0;
+        if (Data.Values.Num() != 6 || !Data.TryGetNumberField(TEXT("min"), Low) ||
+            !Data.TryGetNumberField(TEXT("max"), High) || !Data.TryGetNumberField(TEXT("default"), Default) ||
+            !(Low <= Default && Default <= High)) return false;
+        Item.Minimum = static_cast<float>(Low);
+        Item.Maximum = static_cast<float>(High);
+        Item.Initial = static_cast<float>(Default);
+        return Item.Minimum < Item.Maximum && FMath::IsFinite(Item.Maximum - Item.Minimum);
+    }
+    if (!Data.HasTypedField<EJson::String>(TEXT("default")) || !Data.TryGetStringField(TEXT("default"), Item.DefaultText))
+        return false;
+    if (Kind == TEXT("text"))
+    {
+        Item.Kind = SettingKind::Text;
+        return Data.Values.Num() == 4;
+    }
+    Item.Kind = SettingKind::Choice;
+    const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+    if (Kind != TEXT("choice") || Data.Values.Num() != 5 || !Data.TryGetArrayField(TEXT("options"), List) ||
+        List->Num() < 2 || List->Num() > 16) return false;
+    for (const auto& Option : *List)
+    {
+        FString Value;
+        if (Option->Type != EJson::String || !Option->TryGetString(Value) || Value.TrimStartAndEnd().IsEmpty() ||
+            Item.Options.Contains(Value)) return false;
+        Item.Options.Add(MoveTemp(Value));
+    }
+    return Item.Options.Contains(Item.DefaultText);
+}
+
+bool ReadSettings(const FJsonObject& Config, TArray<Setting>& Out)
+{
+    if (!Config.HasField(TEXT("settings"))) return true;
+    const TArray<TSharedPtr<FJsonValue>>* Fields = nullptr;
+    if (!Config.TryGetArrayField(TEXT("settings"), Fields) || Fields->Num() < 1 || Fields->Num() > 16)
+    {
+        UE_LOG(LogTemp, Error, TEXT("hub.settings must be an array of 1-16 fields"));
+        return false;
+    }
+    TSet<FName> Names;
+    for (const auto& Field : *Fields)
+    {
+        Setting Item;
+        if (Field->Type != EJson::Object || !ReadSetting(*Field->AsObject(), Item) || Names.Contains(Item.Field))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Invalid or duplicate hub.settings[%d]"), Out.Num());
+            return false;
+        }
+        Names.Add(Item.Field);
+        Out.Add(MoveTemp(Item));
+    }
+    return true;
+}
 
 struct Method
 {

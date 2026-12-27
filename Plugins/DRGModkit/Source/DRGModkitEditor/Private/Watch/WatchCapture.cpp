@@ -52,23 +52,35 @@ void DescribeCapture(Recipe& Mod)
     }
 }
 
-UBlueprint* BuildRecord(const Recipe& Mod)
+bool RecordColumns(Flow& Record, const Recipe& Mod)
 {
-    Flow Record(Mod.RecordPath, USaveGame::StaticClass());
-    for (FName Name : {FName("WatchSide"), FName("WatchEvent"), FName("WatchClass"), FName("WatchMember"), FName("WatchSignature")})
-        Record.Field(Name, K2::PC_String);
-    Record.Field("WatchTotal", K2::PC_Int);
+    for (FName Name : {FName("WatchEvent"), FName("WatchClass"), FName("WatchMember"), FName("WatchSignature")})
+        Record.Field(Mod.Key(Name), K2::PC_String);
+    Record.Field(Mod.Key("WatchTotal"), K2::PC_Int);
     auto Column = [&](FName Name, FName Category)
     {
         FEdGraphPinType Type;
         Type.PinCategory = Category;
         Type.ContainerType = EPinContainerType::Array;
-        return FBlueprintEditorUtils::AddMemberVariable(Record.BP, Name, Type);
+        return FBlueprintEditorUtils::AddMemberVariable(Record.BP, Mod.Key(Name), Type);
     };
     if (!Column("WatchTimes", K2::PC_Float) || !Column("WatchTargets", K2::PC_String) ||
-        !Column("WatchValues", ColumnType(Mod.Scalar))) return nullptr;
+        !Column("WatchValues", ColumnType(Mod.Scalar))) return false;
     for (const auto& Arg : Mod.Arguments)
-        if (!Arg.Category.IsNone() && !Column(Arg.Column, Arg.Category)) return nullptr;
+        if (!Arg.Category.IsNone() && !Column(Arg.Column, Arg.Category)) return false;
+    if (!Mod.Prefix.IsEmpty())
+    {
+        Record.Field(Mod.Key("WatchName"), K2::PC_String);
+        if (!Column("WatchSeq", K2::PC_Int)) return false;
+    }
+    return true;
+}
+
+UBlueprint* BuildRecord(const Recipe& Mod)
+{
+    Flow Record(Mod.RecordPath, USaveGame::StaticClass());
+    Record.Field("WatchSide", K2::PC_String);
+    if (!RecordColumns(Record, Mod)) return nullptr;
     return Record.Compile() ? Record.BP : nullptr;
 }
 
@@ -87,6 +99,15 @@ void CaptureFields(Flow& G, const Recipe& Mod, UClass* RecordClass)
     G.Set("WatchWritten", G.Get("WatchTotal"));
 }
 
+void SourceMetadata(Flow& G, const Recipe& Mod)
+{
+    DRGHub::WriteField(G, G.Get("WatchRecord"), Mod.Key("WatchClass"), Mod.Target->GetPathName());
+    DRGHub::WriteField(G, G.Get("WatchRecord"), Mod.Key("WatchEvent"), Mod.Event->GetName());
+    DRGHub::WriteField(G, G.Get("WatchRecord"), Mod.Key("WatchMember"), Mod.Member.ToString());
+    DRGHub::WriteField(G, G.Get("WatchRecord"), Mod.Key("WatchSignature"), Mod.Signature);
+    if (!Mod.Prefix.IsEmpty()) DRGHub::WriteField(G, G.Get("WatchRecord"), Mod.Key("WatchName"), Mod.Alias);
+}
+
 void StartCapture(Flow& G, const Recipe& Mod, UClass* RecordClass)
 {
     Pin Record = G.Call(Game::StaticClass(), "CreateSaveGameObject", {{"SaveGameClass", RecordClass}});
@@ -95,10 +116,7 @@ void StartCapture(Flow& G, const Recipe& Mod, UClass* RecordClass)
     Pin Network = G.Call(Math::StaticClass(), "SelectString", {{"A", "Host"}, {"B", "Client"}, {"bPickA", G.Sys("IsServer")}});
     Pin Side = G.Call(Math::StaticClass(), "SelectString", {{"A", "Standalone"}, {"B", Network}, {"bPickA", G.Sys("IsStandalone")}});
     DRGHub::WriteField(G, G.Get("WatchRecord"), "WatchSide", Side);
-    DRGHub::WriteField(G, G.Get("WatchRecord"), "WatchClass", Mod.Target->GetPathName());
-    DRGHub::WriteField(G, G.Get("WatchRecord"), "WatchEvent", Mod.Event->GetName());
-    DRGHub::WriteField(G, G.Get("WatchRecord"), "WatchMember", Mod.Member.ToString());
-    DRGHub::WriteField(G, G.Get("WatchRecord"), "WatchSignature", Mod.Signature);
+    if (Mod.Prefix.IsEmpty()) SourceMetadata(G, Mod);
     G.Set("WatchSaveTimer", G.Sys("K2_SetTimer", {{"Object", G.Self()}, {"FunctionName", "WatchFlush"},
         {"Time", SavePeriod}, {"bLooping", "true"}}));
 }
@@ -107,22 +125,22 @@ void CaptureEvent(Flow& G, const Recipe& Mod, UK2Node_CustomEvent* Callback, Pin
 {
     // WatchTotal is still the previous count. One in-place write per column;
     // no growing transcript, per-event save or lossy float/string conversion.
-    G.Branch(G.Valid(G.Get("WatchTarget")));
+    G.Branch(G.Valid(G.Get(Mod.Key("WatchTarget"))));
     G.Branch(G.Op("Less_IntInt", G.Get("WatchTotal"), MAX_int32));
-    Pin Index = G.Op("Percent_IntInt", G.Get("WatchTotal"), Capacity);
+    Pin Index = G.Op("Percent_IntInt", G.Get(Mod.Key("WatchTotal")), Capacity);
     auto Store = [&](FName Name, Pin Item)
     {
         auto* Node = G.New<UK2Node_CallArrayFunction>();
         Node->SetFromFunction(UKismetArrayLibrary::StaticClass()->FindFunctionByName("Array_Set"));
         Node->AllocateDefaultPins();
-        Wire(DRGHub::ReadField(G, G.Get("WatchRecord"), Name), Node->GetTargetArrayPin());
+        Wire(DRGHub::ReadField(G, G.Get("WatchRecord"), Mod.Key(Name)), Node->GetTargetArrayPin());
         Wire(Index, Port(Node, "Index"));
         Wire(Item, Port(Node, "Item"));
         Value("true").Apply(Port(Node, "bSizeToFit"));
         G.Step(Node);
     };
     Store("WatchTimes", G.Time());
-    Store("WatchTargets", G.Sys("GetObjectName", {{"Object", G.Get("WatchTarget")}}));
+    Store("WatchTargets", G.Sys("GetObjectName", {{"Object", G.Get(Mod.Key("WatchTarget"))}}));
     Store("WatchValues", Reading);
     for (const auto& Arg : Mod.Arguments)
     {
@@ -133,6 +151,13 @@ void CaptureEvent(Flow& G, const Recipe& Mod, UK2Node_CustomEvent* Callback, Pin
         else if (Arg.Category == K2::PC_Int && !Arg.Property->IsA<FIntProperty>())
             Param = G.Call(Math::StaticClass(), "Conv_ByteToInt", {{"InByte", Param}});
         Store(Arg.Column, Param);
+    }
+    if (!Mod.Prefix.IsEmpty())
+    {
+        Store("WatchSeq", G.Op("Add_IntInt", G.Get("WatchTotal"), 1));
+        FName Count = Mod.Key("WatchTotal");
+        G.Set(Count, G.Op("Add_IntInt", G.Get(Count), 1));
+        DRGHub::WriteField(G, G.Get("WatchRecord"), Count, G.Get(Count));
     }
 }
 
