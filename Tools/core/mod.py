@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from core.engine import CONTENT, DIST, ROOT, WORK, commandlet, read_json
+from core.engine import CONTENT, DIST, LIGHT, ROOT, SDK, WORK, commandlet, read_json
 
 ENTRIES = ('InitCave', 'InitSpacerig')
 HUB_ASSETS = ('SG_Preferences', 'BP_HubBridge', 'WBP_HubSettings')
@@ -22,7 +22,6 @@ GENERATORS = {'starter': ('DRGStarter', 'DRG_STARTER_OK', 'DRG_VERIFY_OK'),
               'trace': ('DRGWatch', 'DRG_TRACE_GENERATED', 'DRG_TRACE_OK'),
               'media': ('DRGMedia', 'DRG_MEDIA_GENERATED', 'DRG_MEDIA_OK'),
               'peer': ('DRGPeer', 'DRG_PEER_OK', 'DRG_PEER_OK')}
-MODS = ROOT / 'Mods'
 DEVICE = re.compile(r'CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]', re.I)
 
 
@@ -38,23 +37,31 @@ def json_text(data):
     return json.dumps(data, ensure_ascii=False, indent=2) + '\n'
 
 
-def manifest_path(name):
+def check_id(name):
     if name.lower() in HUB_ROOTS:
         raise ValueError('Mod Hub 保留目录不可作为 Mod ID：' + name)
     if not re.fullmatch('[A-Za-z][A-Za-z0-9_]{0,39}', name) or DEVICE.fullmatch(name):
         raise ValueError('Mod ID 必须以英文字母开头，仅用字母、数字、下划线，最多 40 位，不能是设备名。')
-    settings = (ROOT / 'Config/DefaultGame.ini').read_text(encoding='utf-8-sig')
+    settings = (SDK / 'Config/DefaultGame.ini').read_text(encoding='utf-8-sig')
     reserved = re.findall(r'DirectoriesToNeverCook=\(Path="/Game/([^/"]+)"\)', settings)
     if name.lower() in {d.lower() for d in reserved + ['Developers', 'Collections', 'SDK', 'L10N', 'Engine']}:
         raise ValueError('不可用原版或编辑器目录作为 Mod ID：' + name)
-    return MODS / (name + '.json')
+
+
+def manifest_path(name):
+    check_id(name)
+    if LIGHT:
+        if name != ROOT.name:
+            raise ValueError('轻量工程只能操作自己的 Mod：' + ROOT.name)
+        return ROOT / 'Mod.json'
+    return ROOT / 'Mods' / (name + '.json')
 
 
 def write_recipe(name, recipe, pak=None, target_pak=None):
     path = manifest_path(name)
     if path.exists() or (CONTENT / name).exists() or (DIST / (name + '.pak')).exists():
         raise ValueError('该 ID 已有清单、资产或发布包，请换一个：' + name)
-    MODS.mkdir(exist_ok=True)
+    path.parent.mkdir(exist_ok=True)
     with path.open('x', encoding='utf-8') as stream:
         stream.write(json_text(recipe))
     flags = (' --pak "{}"'.format(pak) if pak else '') + (' --target-pak "{}"'.format(target_pak) if target_pak else '')
@@ -124,12 +131,12 @@ def packages(values):
 
 
 class Mod:
-    def __init__(self, name):
+    def __init__(self, name, path=None):
         self.name = name
-        self.path = manifest_path(name)
+        self.path = path or manifest_path(name)
         if not self.path.is_file():
             raise ValueError('找不到 {}，新建请运行 modkit.cmd new {}'.format(self.path, name))
-        if self.path.name not in {p.name for p in MODS.glob('*.json')}:
+        if self.path.name not in {p.name for p in self.path.parent.glob('*.json')}:
             raise ValueError('ID 大小写必须与清单文件名一致。')
         self.work = WORK / name
         self.pak = DIST / (name + '.pak')
@@ -213,10 +220,10 @@ class Mod:
             if source not in self.release or not packages(refs) or set(refs) - set(inputs):
                 raise ValueError('imports 的源必须发布，依赖必须发布或声明：' + source)
 
-    def check_sources(self):
+    def check_sources(self, declarations=True):
         if self.generator == 'patch':
             raise ValueError('patch 直接处理 Cook 记录，不使用编辑器源资产。')
-        for package in self.release + self.declarations:
+        for package in self.release + (self.declarations if declarations else []):
             path = CONTENT / (package + '.uasset')
             if not path.is_file() or not path.stat().st_size:
                 raise ValueError('缺少编辑器资产或原版声明：' + str(path))

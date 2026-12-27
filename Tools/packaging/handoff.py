@@ -4,12 +4,13 @@ from pathlib import Path
 import re
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from core.engine import DIST, REPAK, ROOT, TOOLS, UAS, WORK, read_json
+from core.context import plain
+from core.engine import DIST, REPAK, ROOT, SDK, TOOLS, UAS, WORK, read_json
 from core.mod import Mod, sha256
 from packaging.pack import verify
 
 PUBLIC = TOOLS / 'packaging/Template.json'
-EDITOR = ROOT / 'Plugins/DRGModkit'
+EDITOR = SDK / 'Plugins/DRGModkit'
 SEAL = TOOLS / 'packaging/Editor.sha256'
 LOCAL = re.compile(rb'(?m)^[ \t]*<!-- modkit:local -->[ \t]*\r?$')
 SOURCE = ('.cs', '.cpp', '.h', '.inl')
@@ -17,7 +18,7 @@ SOURCE = ('.cs', '.cpp', '.h', '.inl')
 
 def public_bytes(path):
     data = path.read_bytes()
-    if path.suffix == '.md':
+    if path.suffix.lower() == '.md':
         marker = LOCAL.search(data)
         if marker:
             data = data[:marker.start()].rstrip() + b'\n'
@@ -42,13 +43,13 @@ def editor_fingerprint():
     # into a clean template through another module's Source tree or prebuilt DLL.
     spec = read_json(PUBLIC)
     listed = set(spec['editor'])
-    actual = {p.relative_to(EDITOR).as_posix() for p in (EDITOR / 'Source').rglob('*') if p.suffix in SOURCE}
+    actual = {p.relative_to(EDITOR).as_posix() for p in source_files(EDITOR / 'Source')}
     if listed != actual:
         raise ValueError('编辑器源码与公共清单不符，请隔离业务代码或复核 Template.json：' + str(sorted(listed ^ actual)))
     digest = hashlib.sha256()
     for path in sorted(module_files(spec)):
-        name = path.relative_to(ROOT).as_posix()
-        safe_file(path)
+        name = path.relative_to(SDK).as_posix()
+        safe_file(path, SDK)
         if path.suffix == '.dll':
             content = bytes.fromhex(sha256(path))
         else:
@@ -65,7 +66,7 @@ def seal_editor():
 
 
 def require_template():
-    if (ROOT / 'Project.json').exists():
+    if (SDK / 'Project.json').exists():
         raise ValueError('请从公共工具包创建工程或交接模板；业务源码交接用 project-export。')
     if not SEAL.is_file() or SEAL.read_text(encoding='ascii').strip() != editor_fingerprint():
         raise ValueError('预编译编辑器与公共指纹不符；维护者确认无业务代码后用 compile --template 重建登记。')
@@ -73,14 +74,12 @@ def require_template():
 
 def template_files():
     for name in ('README.md', 'AGENTS.md', 'CLAUDE.md', 'LICENSE', '.gitignore',
-                 'BlueprintNativeCalls.csv', 'modkit.cmd', 'Start.cmd', 'Content/.gitkeep',
+                 'modkit.cmd', 'Start.cmd', 'Content/.gitkeep',
                  'Mods/HelloMiner.json', 'dist/HelloMiner.pak', 'dist/HelloMiner.manifest.json',
                  'Mods/HubMiner.json', 'dist/HubMiner.pak', 'dist/HubMiner.manifest.json',
                  'Mods/HealthWatch.json', 'Mods/PeerProbe.json', 'Mods/DamageTrace.json',
                  'Examples/Virtual.json'):
-        yield ROOT / name
-    for name in ('Editor', 'Engine', 'Game', 'GameUserSettings', 'GameplayTags', 'Input'):
-        yield ROOT / ('Config/Default' + name + '.ini')
+        yield SDK / name
     yield REPAK
     yield REPAK.with_name('LICENSE-MIT')
     yield UAS
@@ -88,21 +87,38 @@ def template_files():
     yield SEAL
     spec = read_json(PUBLIC)
     for name in spec['public']:
-        yield ROOT / name
-    yield from module_files(spec)
+        yield SDK / name
+    yield from ue_files()
 
 
-def module_files(spec):
-    yield ROOT / 'FSD.uproject'
-    for name in spec['editor']:
-        yield EDITOR / name
-    plugins = [ROOT / name for name in spec['plugins']]
+def source_files(folder):
+    if plain(folder).is_dir():
+        for path in folder.iterdir():
+            if plain(path).is_dir():
+                yield from source_files(path)
+            elif path.suffix in SOURCE:
+                yield path
+
+
+def ue_files(source=True, binaries=True):
+    yield SDK / 'BlueprintNativeCalls.csv'
+    for name in ('Editor', 'Engine', 'Game', 'GameUserSettings', 'GameplayTags', 'Input'):
+        yield SDK / ('Config/Default' + name + '.ini')
+    yield from module_files(read_json(PUBLIC), source, binaries)
+
+
+def module_files(spec, source=True, binaries=True):
+    yield SDK / 'FSD.uproject'
+    if source:
+        for name in spec['editor']:
+            yield EDITOR / name
+    plugins = [SDK / name for name in spec['plugins']]
     yield from plugins
-    for folder in [ROOT] + [p.parent for p in plugins]:
-        if folder != EDITOR:
-            for file in (folder / 'Source').rglob('*'):
-                if file.suffix in SOURCE:
-                    yield file
+    for folder in [SDK] + [p.parent for p in plugins]:
+        if source and folder != EDITOR:
+            yield from source_files(folder / 'Source')
+        if not binaries:
+            continue
         manifest = folder / 'Binaries/Win64/UE4Editor.modules'
         yield manifest
         for dll in read_json(manifest)['Modules'].values():

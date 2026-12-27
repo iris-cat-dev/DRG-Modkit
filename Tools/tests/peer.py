@@ -74,7 +74,7 @@ def peer_test(mod):
         sdk = Path(folder)
         copy_sdk(sdk)
         project = sdk / 'FSD.uproject'
-        shutil.copyfile(mod.path, sdk / 'Mods' / mod.path.name)
+        shutil.copyfile(mod.path, sdk / 'Mods' / (mod.name + '.json'))
         assets = {}
         for package in mod.owned:
             src = CONTENT / (package + '.uasset')

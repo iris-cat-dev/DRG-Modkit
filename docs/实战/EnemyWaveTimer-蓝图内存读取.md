@@ -37,13 +37,13 @@ UE 的 `UFunction` 继承自 `UStruct`，其参数和局部属性具有类型、
 
 ## 为什么编辑器图里看不到这段逻辑
 
-[后处理脚本 `wave_timer.py`](../../Saved/EWT/Tools/packaging/wave_timer.py) 处理的是 **Cook 后、封包前** 的 `WaveTimer` 资产，不会在玩家电脑上运行。
+轻量工程的 `Tools/post_cook.py` 处理的是 **Cook 后、封包前** 的 `WaveTimer` 资产，不会在玩家电脑上运行。它由[手改工程的 Cook 后处理](../guides/打包.md#手改工程的-cook-后处理)加载，不需要修改公共 SDK 的业务分支。
 
 ```text
 编辑器中的 GetWaveTimes 接口 → UE Cook → 生成并回读 Kismet 函数体 → 计算哈希、封装 PAK
 ```
 
-`install_clock` 先检查输入类型、两个输出的顺序与大小、原函数体是否仍按预期写零。通过后才添加视图属性和读取分支。`compile_wave_timer` 写回后重新解析资产，比对 `LoadedProperties`、`ScriptBytecode` 和 `ScriptBytecodeSize`。若跳过后处理，只复制编辑器资产或直接 Cook，得不到正式包的读数逻辑。
+`install_clock` 先检查输入类型、两个输出的顺序与大小、原函数体是否仍按预期写零。通过后才添加视图属性和读取分支。`post_cook` 写回后重新解析资产，比对 `LoadedProperties`、`ScriptBytecode` 和 `ScriptBytecodeSize`。若跳过后处理，只复制编辑器资产或直接 Cook，得不到正式包的读数逻辑。
 
 ## 为什么没有读数和零秒要分开
 
@@ -69,10 +69,10 @@ UE 的 `UFunction` 继承自 `UStruct`，其参数和局部属性具有类型、
 
 `IsValid` 只能说明对象有效，不能证明字段布局没变。游戏类布局、平台、参数顺序、字段大小或对齐改变后，都要重新核实两路数据的含义。能读出一个看似合理的数字，不代表它仍然是倒计时。
 
-在业务工程 `Saved/EWT` 根目录运行 PowerShell。复核已有 PAK 不需要重新打包：
+在轻量工程 `D:\Project\DRG-Projects\EnemyWaveTimer` 根目录运行 PowerShell。`Saved/EWT` 保留为迁移前的原件。重建用 `./modkit.cmd pack`；复核已有 PAK 不需要重新打包：
 
 ```powershell
-./modkit.cmd verify EnemyWaveTimer
+./modkit.cmd verify
 ./modkit.cmd analyze /Game/EnemyWaveTimer/WaveTimer --pak ./dist/EnemyWaveTimer.pak --kms
 ```
 

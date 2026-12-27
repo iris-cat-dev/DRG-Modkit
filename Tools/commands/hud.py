@@ -61,7 +61,7 @@ def _verify(args):
             raise ValueError('预览宽度 640–4096，高度 360–2160。')
         flags = ['-AllowCommandletRendering', '-Preview', '-HudWidth=' + str(args.width),
                  '-HudHeight=' + str(args.height)]
-    with exclusive():
+    with exclusive(ue=True):
         check_modules(engine_dir())
         mod.check_sources()
         output = mod.work / 'HudPreview.png'

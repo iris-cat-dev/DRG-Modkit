@@ -63,12 +63,30 @@ def layout(data):
     return {'generator', 'entry', 'sources'}, [data['entry'], 'SG_Trace'], [], {data['entry']: ['SG_Trace']}
 
 
+def _watch(name):
+    from core.engine import LIGHT, ROOT, SDK
+    from core.mod import Mod, check_id
+    if not LIGHT or name == ROOT.name:
+        return Mod(name)
+    # --watch explicitly imports a recipe; never change the target for writes.
+    from commands.transfer import marker, recipe_path
+    from core.context import plain
+    from packaging.handoff import safe_file
+    check_id(name)
+    sibling = plain(ROOT.parent / name)
+    if (sibling / 'Project.json').is_file():
+        path = safe_file(recipe_path(sibling, marker(sibling, name)), sibling)
+    else:
+        path = safe_file(SDK / 'Mods' / (name + '.json'), SDK)
+    return Mod(name, path=path)
+
+
 def _new(args):
-    from core.mod import Mod, write_recipe
+    from core.mod import write_recipe
     sources = [dict(zip(_FIELDS, fields)) for fields in args.source]
     entry = args.entry
     for name in args.watch:
-        mod = Mod(name)
+        mod = _watch(name)
         if mod.generator != 'watch' or 'event' not in mod.data:
             raise ValueError('--watch 需要带 event 的 watch 清单：' + name)
         if entry and entry != mod.data['entry']:

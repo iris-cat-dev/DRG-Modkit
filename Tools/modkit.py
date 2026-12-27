@@ -4,21 +4,40 @@ import subprocess
 import sys
 from pathlib import Path
 
+from core import context
+
+if __name__ == '__main__':
+    try:
+        context.select(sys.argv)
+    except (ValueError, OSError) as error:
+        sys.exit('错误：{}'.format(error))
+
 from analysis.assets import analyze, catalog
 from analysis.hub import check_hub
 from commands import acceptance, history, hud, lab, lifecycle, locale, project, release, trace
 from commands.discovery import lookup, skills
 from commands.editor import hub_preview, inspect_asset, references, virtual
-from core.engine import ROOT, WORK, check_modules, commandlet, compile_editor, doctor, engine_dir, exclusive, read_json
+from core.engine import (LIGHT, ROOT, WORK, check_modules, commandlet, compile_editor, doctor,
+                         engine_dir, exclusive, open_editor, read_json)
 from core.mod import ENTRIES, GENERATORS, Mod, check_probe, check_starter, json_text, media_assets, write_recipe
 from packaging.handoff import handoff, seal_editor
 from packaging.pack import package, verify
 
 
+class Parser(argparse.ArgumentParser):
+    def add_argument(self, *names, **options):
+        if names == ('id',) and context.RECORD:
+            options.update(nargs='?', default=context.RECORD['id'])
+        return super().add_argument(*names, **options)
+
+
 def parse():
-    parser = argparse.ArgumentParser(prog='modkit.cmd', description='DRG UE 4.27.2 蓝图模组工具包')
+    parser = Parser(prog='modkit.cmd', description='DRG UE 4.27.2 蓝图模组工具包',
+                    usage='%(prog)s [--project 工程目录] 命令 ...')
     commands = parser.add_subparsers(dest='task', required=True)
     commands.add_parser('doctor', help='检查引擎、预编译模块和 repak')
+    commands.add_parser('editor', help='独占工作区并打开 UE，退出编辑器后释放').add_argument('id')
+    commands.add_parser('project-upgrade', help='显式将轻量工程切换到当前 SDK 版本').add_argument('id')
     for module in (project, history, lifecycle, acceptance, lab, hud, locale, trace, release):
         module.register(commands)
     commands.add_parser('skills', help='列出或读取 AI 技能').add_argument('name', nargs='?')
@@ -111,12 +130,38 @@ def parse():
     run.add_argument('name')
     run.add_argument('flags', nargs=argparse.REMAINDER)
     commands.add_parser('handoff', help='制作包含示例的干净模板 ZIP，不含个人项目资产')
-    return parser.parse_args()
+    args = parser.parse_args()
+    # locale-check has two optional positionals in an author directory. A lone
+    # CSV is the input, not another project ID.
+    if (context.RECORD and args.task == 'locale-check' and args.csv is None
+            and args.id != ROOT.name and Path(args.id).suffix.lower() == '.csv'):
+        args.csv, args.id = Path(args.id), ROOT.name
+    return args
 
 
 def main():
     args = parse()
     task = args.task
+    if context.RECORD:
+        if task in ('project-new', 'handoff', 'test') or getattr(args, 'template', False):
+            raise ValueError('请从公共 SDK 目录执行此命令。')
+        if getattr(args, 'id', ROOT.name) != ROOT.name:
+            raise ValueError('业务目录中的 ID 必须为 ' + ROOT.name)
+    elif hasattr(args, 'id') and task != 'project-new' and not (task == 'project-doctor' and args.root):
+        from core.mod import manifest_path
+        local = manifest_path(args.id)
+        target = context.PROJECTS / args.id
+        if (target / 'Project.json').is_file() and (not local.exists() or task in (
+                'project-migrate', 'project-upgrade', 'project-doctor')):
+            # Resolve once in a fresh interpreter: all path constants, including those
+            # bound by optional commands, then refer to the same author tree.
+            cmd = [sys.executable, '-B', '-X', 'utf8', str(Path(__file__).resolve()),
+                   '--project', str(target), *sys.argv[1:]]
+            sys.exit(subprocess.call(cmd))
+        if task == 'editor' and not local.is_file():
+            raise ValueError('找不到工程或配方：' + args.id)
+    if task == 'project-upgrade':
+        return context.upgrade()
     if hasattr(args, 'handler'):
         return args.handler(args)
     if task == 'doctor':
@@ -192,19 +237,25 @@ def main():
         return catalog(args.query, args.pak)
     if task == 'analyze':
         return analyze(args.source, args.pak, args.kms)
-    with exclusive():
-        if task in ('build', 'pack'):
-            mod = Mod(args.id)
-            if mod.generator == 'patch':
+    if task in ('build', 'pack'):
+        mod = Mod(args.id)
+        if mod.generator == 'patch':
+            with exclusive():
                 return package(mod, args.pak, args.target_pak)
-            if args.pak or args.target_pak:
-                raise ValueError('仅 patch 清单允许指定 --pak 或 --target-pak。')
+        if args.pak or args.target_pak:
+            raise ValueError('仅 patch 清单允许指定 --pak 或 --target-pak。')
+    with exclusive(ue=True, compile=task == 'compile'):
         if task == 'compile':
-            compile_editor()
-            if args.template:
-                seal_editor()
+            if not LIGHT:
+                compile_editor()
+                if context.RECORD and context.RECORD.pop('compileRequired', False):
+                    context.save_record()
+                if args.template:
+                    seal_editor()
             return
         check_modules(engine_dir())
+        if task == 'editor':
+            return open_editor()
         if task == 'test':
             from tests.regression import regression
             return regression()

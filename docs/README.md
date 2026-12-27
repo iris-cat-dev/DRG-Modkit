@@ -6,11 +6,11 @@
 
 ## 按任务找手册
 
-在含 `FSD.uproject` 的工程根目录使用 PowerShell。下表的短命令前加 `./modkit.cmd`；`./modkit.cmd --help` 看完整列表。MintCat 是独立工具，按它自己的手册运行。
+用 PowerShell 在公共 SDK 根目录或轻量工程 `Project.json` 所在目录执行。短命令前加 `./modkit.cmd`；在业务目录可以省略本工程 ID，用 `editor` 打开 UE。`./modkit.cmd --help` 看完整列表。MintCat 是独立工具，按它自己的手册运行。
 
 | 任务 | 命令示例 | 手册 |
 |---|---|---|
-| 创建、迁移或交接独立工程 | `project-new ID --empty`、`project-list`、`project-doctor ID --frozen`、`project-export ID` | [独立工程和作者源码](getting-started/快速开始.md#按-mod-建独立工程) |
+| 创建、迁移或交接独立工程 | `project-new ID --empty`、`project-list`、`project-migrate ID --root 新目录`、`project-upgrade ID`、`project-doctor ID --frozen`、`export [ID] [--standalone]` | [轻量工程与作者源码](getting-started/快速开始.md#按-mod-建独立工程) |
 | 研究 mod.io 历史版本和资产变化 | `mod-history files.json --search 关键词`、`pak-diff old.pak new.pak --details` | [版本对照](reference/资产分析.md) |
 | 检查换图退场及业务证据 | `lifecycle-check ID --strict`、`acceptance-plan`、`acceptance-collect`、`acceptance-report` | [退场静态检查](reference/编辑器分析.md)与[业务验收](reference/自动化测试.md) |
 | 编排隔离实机与清理 | `lab-create` → `lab-deploy` → `lab-launch` → `lab-capture` → `lab-report` → `lab-clean` | [实验副本、授权和回收](reference/MintCat-CLI.md) |
@@ -54,11 +54,11 @@
 
 | 变更 | 维护位置（相对工程根目录） |
 |---|---|
-| 引擎查找、模块检查、进程与锁；配方校验；读写共用的 PAK 格式与 repak 调用 | `Tools/core/` 下的 `engine.py`、`mod.py`、`pak.py` |
+| SDK 版本、业务根、UE 缓存、编译增量、进程锁、配方与 PAK 格式 | `Tools/core/` 下的 `context.py`、`workspace.py`、`native.py`、`engine.py`、`mod.py`、`pak.py` |
 | 技能与 SDK 查询、Wiki、编辑器命令 | `Tools/commands/` 下的 `discovery.py`、`wiki.py`、`editor.py` |
 | Cooked 分析、版本差异、Hub 核对、编辑器引用、双端比对和事件解码 | `Tools/analysis/` 下的 `assets.py`、`diff.py`、`hub.py`、`ue_refs.py`、`peer.py`、`events.py` |
 | Cook、PAK、字段补丁、表格、引用替换与交接 | `Tools/packaging/` 下的 `pack.py`、`patch.py`、`tables.py`、`redirect.py`、`handoff.py` 与 `release.py`。更新公共清单 `Template.json`，重编公共编辑器时用 `compile --template`，再用解压副本验证 |
-| 工程、取证、生成器及发布命令 | 入口 `Tools/modkit.py` 调用 `Tools/commands/` 各模块的 `register`；UE 写操作仍须 `exclusive()`。SDK 和业务输入分开，不从工作区整树打包 |
+| 工程、取证、生成器及发布命令 | 入口 `Tools/modkit.py` 调用 `Tools/commands/` 各模块的 `register`；工程管理和输入收集在 `project.py`、`transfer.py`。UE 操作用 `exclusive(ue=True)`；纯业务文件互斥用 `exclusive()`。不要整树打包工作区 |
 | 隔离工程和回归编排；分场景用例 | `Tools/tests/regression.py`；同目录按场景注册，见[验收范围](reference/自动化测试.md)。`ue_data.py` 由 UE 内部执行 |
 | 随附可执行文件与许可 | `Tools/bin/repak/`、`Tools/bin/UAssetStudio/`。更新时核对[工具来源、版本、SHA-256 与授权](reference/资产分析.md#3-工具来源) |
 

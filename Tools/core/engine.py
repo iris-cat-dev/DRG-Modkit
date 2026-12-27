@@ -1,5 +1,6 @@
 """UE 4.27.2 launcher. Also runs under the engine's Python 3.7."""
 from contextlib import contextmanager
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -7,9 +8,15 @@ import re
 import subprocess
 import sys
 
-TOOLS = Path(__file__).resolve().parents[1]
-ROOT = TOOLS.parent
-PROJECT = ROOT / 'FSD.uproject'
+from core.context import RECORD, ROOT, SDK, VERSION
+
+TOOLS = SDK / 'Tools'
+LIGHT = bool(RECORD and RECORD['format'] == 2)
+NATIVE = LIGHT and ((ROOT / 'Source/DRGModkitEditor').is_dir() or (ROOT / 'DRGModkit.uplugin').is_file())
+_key = hashlib.sha256(str(SDK).casefold().encode('utf-8')).hexdigest()[:12]
+CACHE = SDK.parent / 'DRG-Workspaces' / (VERSION + '-' + _key)
+UE_ROOT = CACHE / ('Native' if NATIVE else 'Editor') if LIGHT else ROOT
+PROJECT = UE_ROOT / 'FSD.uproject'
 CONTENT = ROOT / 'Content'
 WORK = ROOT / 'Saved/Modkit'
 DIST = ROOT / 'dist'
@@ -42,14 +49,15 @@ def engine_dir():
     return folder
 
 
-def check_modules(engine):
+def check_modules(engine, project=PROJECT):
+    root = project.parent
     # Use the engine's module ID, not the patch's changelist (they can differ).
     win64 = Path('Binaries/Win64')
     build = read_json(engine / win64 / 'UE4Editor.modules')['BuildId']
-    plugin_dirs = {p.stem: p.parent for p in (ROOT / 'Plugins').rglob('*.uplugin')}
-    project = read_json(PROJECT)
-    modules = {ROOT: project['Modules']}
-    for item in project['Plugins']:
+    plugin_dirs = {p.stem: p.parent for p in (root / 'Plugins').rglob('*.uplugin')}
+    descriptor = read_json(project)
+    modules = {root: descriptor['Modules']}
+    for item in descriptor['Plugins']:
         name = item['Name']
         if not item['Enabled'] or name not in plugin_dirs:
             continue
@@ -62,7 +70,7 @@ def check_modules(engine):
             problems.append('缺少或未启用项目插件 ' + name)
     for folder, declarations in modules.items():
         manifest = folder / win64 / 'UE4Editor.modules'
-        rel = manifest.relative_to(ROOT)
+        rel = manifest.relative_to(root)
         if not manifest.is_file():
             problems.append('缺少 ' + str(rel))
             continue
@@ -88,17 +96,18 @@ def editor_binary():
 
 
 def doctor():
-    print('工程：{}\nPython {}：{}'.format(PROJECT, sys.version.split()[0], sys.executable))
+    project = SDK / 'FSD.uproject' if LIGHT else PROJECT
+    print('Modkit {}：{}\n业务目录：{}\n工程：{}\nPython {}：{}'.format(
+        VERSION, SDK, ROOT, project, sys.version.split()[0], sys.executable))
     print(subprocess.check_output([str(REPAK), '--version'], encoding='utf-8').strip(), REPAK)
     print('UE 4.27.2：', editor_binary())
-    print('编辑器模块就绪，BuildId：', check_modules(engine_dir()))
+    print('编辑器模块就绪，BuildId：', check_modules(engine_dir(), project))
     print('预编译路径不需要 Visual Studio。修改 C++ 才需要 VS 2022、MSVC 14.38.33130、Windows SDK。')
 
 
 @contextmanager
-def exclusive():
-    WORK.mkdir(parents=True, exist_ok=True)
-    lock = WORK / 'Editor.lock'
+def lock_file(lock):
+    lock.parent.mkdir(parents=True, exist_ok=True)
     try:
         stream = lock.open('x', encoding='utf-8')
     except FileExistsError:
@@ -112,11 +121,31 @@ def exclusive():
         lock.unlink()
 
 
-def compile_editor():
+@contextmanager
+def exclusive(ue=False, compile=False):
+    with lock_file(WORK / 'Editor.lock'):
+        if ue and LIGHT:
+            from core.workspace import workspace
+            with workspace(compile):
+                yield
+        else:
+            if ue and not compile and RECORD and RECORD.get('compileRequired'):
+                raise ValueError('独立工程携带自定义生成器，请先运行 modkit.cmd compile。')
+            yield
+
+
+def compile_editor(project=PROJECT):
     ubt = engine_dir() / 'Binaries/DotNET/UnrealBuildTool.exe'
-    subprocess.run([str(ubt), 'FSDEditor', 'Win64', 'Development', '-Project=' + str(PROJECT),
-                    '-MaxParallelActions=4', '-NoHotReloadFromIDE', '-WaitMutex'], cwd=str(ROOT), check=True)
-    check_modules(engine_dir())
+    subprocess.run([str(ubt), 'FSDEditor', 'Win64', 'Development', '-Project=' + str(project),
+                    '-MaxParallelActions=4', '-NoHotReloadFromIDE', '-WaitMutex'], cwd=str(project.parent), check=True)
+    check_modules(engine_dir(), project)
+
+
+def open_editor():
+    editor = editor_binary().with_name('UE4Editor.exe')
+    # Keep the project and workspace leases for the entire editing session.
+    subprocess.run([str(editor), str(PROJECT), '-NoAssetRegistryCache', '-DDCNoSaveBoot', '-nop4'],
+                   cwd=str(PROJECT.parent), check=True)
 
 
 def commandlet(name, log, *args, marker=None, project=PROJECT):
@@ -129,7 +158,7 @@ def commandlet(name, log, *args, marker=None, project=PROJECT):
         plugins += ',PythonScriptPlugin,EditorScriptingUtilities'
     cmd = [str(editor_binary()), str(project), '-run=' + name, '-unattended', '-nop4', '-nosplash', '-nosound',
            # Installed UE uses a single writable Boot.ddc across otherwise isolated FSD projects.
-           '-DDCNoSaveBoot', '-UTF8Output', '-NoLoadStartupPackages', '-EnablePlugins=' + plugins,
+           '-DDCNoSaveBoot', '-NoAssetRegistryCache', '-UTF8Output', '-NoLoadStartupPackages', '-EnablePlugins=' + plugins,
            '-abslog=' + log.as_posix(), *args]
     if log.exists():
         log.unlink()

@@ -399,7 +399,7 @@ def collect_evidence(args):
     _validate(read_json(_plan_path(mod)))
     if args.sdk:
         _require(mod.generator in SDK_GENERATORS, '--sdk 需要 ' + '/'.join(SDK_GENERATORS))
-        with exclusive():
+        with exclusive(ue=True):
             check_modules(engine_dir())
             mod.check_sources()
             mod.run_generator(True)

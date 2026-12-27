@@ -12,6 +12,19 @@
 2. **构建并核包。** 关闭该工程的 UE，双击 `Start.cmd`。看到 `Ready` 后取 `dist/HelloMiner.pak`。若中途停止，在工程根目录用 PowerShell 运行 `./modkit.cmd doctor`，按[常见问题](docs/getting-started/快速开始.md#常见问题)检查 `DRG_UE`、模块与日志。
 3. **进游戏验收。** 备份测试存档，用另装的 MintCat 导入并启用 PAK，**执行集成安装并重启游戏**。进空间站应看到中英问候，约 4 秒后消失，不挡操作；进洞不触发。卸载时停用、重新集成并重启。示例无需 UE4SS，工具不会自动安装。
 
+## 开发自己的 Mod
+
+公共 SDK 装一次。`project-new` 默认只写 `Project.json`、`Mod.json` 和启动脚本，无需 UE。多个 Mod 复用 SDK 和构建缓存，各自保存资产、日志、成品。
+
+```powershell
+./modkit.cmd project-new RescueNote --message "撤离时记得集合"
+Set-Location ../DRG-Projects/RescueNote
+./modkit.cmd build
+./modkit.cmd verify
+```
+
+手改前切换到 `manual`，用 `./modkit.cmd editor` 打开本项目。旧工程用 `project-migrate` 无损复制到新目录；需要整套 SDK 才加 `--standalone`。见[工程、版本与交接](docs/getting-started/快速开始.md#按-mod-建独立工程)。
+
 ## 与 AI 协作
 
 用 AI 编程工具打开**工程根目录**。支持项目技能的客户端可直接读取 `.agents/skills`；Claude Code 用 `/drg-modkit`，其他客户端从 [AGENTS.md](AGENTS.md) 开始。可以这样说：
@@ -24,7 +37,7 @@
 
 | 输入 | 在工程根目录用 PowerShell 运行 | 结果 |
 |---|---|---|
-| 长期维护独立 Mod | `./modkit.cmd project-new MyMod --empty` | 在工程外创建自包含的 FSD 工程。作者交接用 [project-export](docs/getting-started/快速开始.md#按-mod-建独立工程)，公共模板用 `handoff` |
+| 长期维护独立 Mod | `./modkit.cmd project-new MyMod --empty` | 新建轻量空工程。业务源码用 `export`，含 SDK 的独立包用 `export --standalone`，公共模板用 `handoff` |
 | 用户界面 | `./modkit.cmd new-hud MyPanel --style native` | [原生 HUD 或独立层](docs/tutorials/HUD与结算.md)，`hud-check` 与 `hud-preview` 检查重载和布局 |
 | 自定义设置及译文 | `new ID --modhub --settings fields.json`、`locale-import Texts strings.csv` | [设置页和偏好](docs/guides/ModHub.md)与[多语言配方](docs/tutorials/多语言.md) |
 | 多事件与换图 | `new-trace`、`trace-report`、`lifecycle-check` | [多来源时间线](docs/tutorials/技能与多人.md)与[退场检查](docs/reference/编辑器分析.md)，不是实机结论 |

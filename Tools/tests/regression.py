@@ -24,14 +24,14 @@ def regression():
     results = {'passed': False, 'scope': 'UE 4.27.2 SDK + Cook + PAK, not retail', 'steps': []}
     print('测试证据：', evidence, flush=True)
     with tempfile.TemporaryDirectory(prefix='DRG QA ') as folder:
-        sdk = Path(folder)
+        sdk = Path(folder) / 'DRG-Modkit'
         copy_sdk(sdk, full=True)
         work = sdk / 'Saved/Modkit'
 
         def run(*args, reject=False):
             print('拒绝校验：' if reject else '运行：', *args, flush=True)
             result = subprocess.run([sys.executable, '-B', '-X', 'utf8', 'Tools/modkit.py', *args],
-                                    cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    cwd=str(sdk), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     encoding='utf-8', errors='replace')
             results['steps'].append({'command': list(args), 'expect_rejection': reject,
                                      'exit': result.returncode, 'output': result.stdout})

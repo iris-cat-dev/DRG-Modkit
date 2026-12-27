@@ -1,12 +1,12 @@
 """Local skill and SDK lookups without starting Unreal Editor."""
 import re
 
-from core.engine import ROOT
+from core.engine import SDK
 
 
 def skills(name):
     found = False
-    paths = (ROOT / '.agents/skills').glob('drg-*/SKILL.md')
+    paths = (SDK / '.agents/skills').glob('drg-*/SKILL.md')
     for path in sorted(paths, key=lambda p: (p.parent.name != 'drg-requirements', p.parent.name)):
         if name and path.parent.name != name:
             continue
@@ -25,7 +25,7 @@ def lookup(query):
     term = query.casefold()
     hits = []
     for module in ('FSD', 'FSDEngine'):
-        for path in (ROOT / 'Source' / module / 'Public').rglob('*.h'):
+        for path in (SDK / 'Source' / module / 'Public').rglob('*.h'):
             lines = path.read_text(encoding='utf-8-sig', errors='replace').splitlines()
             for i, line in enumerate(lines):
                 if term not in line.casefold() or line.startswith('#'):
@@ -33,7 +33,7 @@ def lookup(query):
                 prev = lines[i-1].strip() if i else ''
                 tag = prev + ' ' if prev.startswith(('UFUNCTION(', 'UPROPERTY(', 'UCLASS(', 'USTRUCT(')) else ''
                 rank = 0 if term == path.stem.casefold() else 1 if tag else 2
-                hits.append((rank, path.relative_to(ROOT).as_posix(), i+1, tag + line.strip()))
+                hits.append((rank, path.relative_to(SDK).as_posix(), i+1, tag + line.strip()))
     for _, path, number, line in sorted(hits)[:60]:
         print('{}:{}  {}'.format(path, number, line))
     print('匹配 {} 行（最多显示 60）。声明不代表零售行为。'.format(len(hits)))

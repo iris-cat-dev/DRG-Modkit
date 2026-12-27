@@ -1,4 +1,5 @@
 """Cook into a disposable sandbox. Only stage files derived from the manifest."""
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -7,7 +8,8 @@ import tempfile
 
 from analysis.assets import studio
 from analysis.hub import check_implementation
-from core.engine import CONTENT, DIST, ROOT, commandlet, read_json
+from core.context import RECORD, ROOT
+from core.engine import CACHE, DIST, SDK, UE_ROOT, commandlet, read_json
 from core.mod import json_text, sha256
 from core.pak import MOUNT, OPTIONAL, REQUIRED, repak
 
@@ -19,13 +21,14 @@ def cook(mod, base):
     # Never remove the project's NeverCook rules on disk. Lift specific roots for this cook only.
     roots = {p.split('/')[0] for p in mod.overrides + mod.declarations}
     config = base / 'DefaultGame.ini'
-    settings = (ROOT / 'Config/DefaultGame.ini').read_bytes()
+    settings = (SDK / 'Config/DefaultGame.ini').read_bytes()
     for folder in roots:
         settings = settings.replace(('+DirectoriesToNeverCook=(Path="/Game/' + folder + '")').encode(), b'')
     config.write_bytes(settings)
-    folders = {str((CONTENT / p).parent.as_posix()) for p in mod.overrides}
+    content = UE_ROOT / 'Content'
+    folders = {(content / p).parent.as_posix() for p in mod.overrides}
     if mod.owned:
-        folders.add((CONTENT / mod.name).as_posix())
+        folders.add((content / mod.name).as_posix())
     commandlet('Cook', mod.work / 'Cook.log', '-TargetPlatform=WindowsNoEditor',
                '-DefGameIni=' + config.as_posix(), '-OutputDir=' + base.as_posix() + '/[Platform]',
                '-NoDefaultMaps', '-NoGameAlwaysCook', '-SkipEditorContent', '-SkipHardReferences',
@@ -35,6 +38,29 @@ def cook(mod, base):
         if path.suffix.lower() in ('.ushaderbytecode', '.utoc', '.ucas'):
             raise ValueError('不支持独立着色器库或 IoStore：' + str(path))
     return cooked
+
+
+def _post_cook(mod):
+    script = 'Tools/post_cook.py'
+    if not RECORD or script not in RECORD.get('extra', []):
+        return None
+    if mod.generator != 'manual':
+        raise ValueError('Cook 后处理仅适用于 manual 工程。')
+    from packaging.handoff import safe_file
+    path = safe_file(ROOT / script)
+    source = path.read_bytes()
+    # Approval is local to this SDK installation, never supplied by the project.
+    approval = CACHE / 'PostCook' / (mod.name + '.sha256')
+    digest = hashlib.sha256(source).hexdigest()
+    if (not approval.is_file() or
+            safe_file(approval, CACHE.parent).read_text(encoding='utf-8-sig').strip().lower() != digest):
+        raise ValueError('未授权的构建脚本：{}。请审阅源码后将其 SHA-256 写入 {}。'.format(path, approval))
+    # Compile exactly the bytes reviewed, not a second read or an adjacent .pyc.
+    namespace = {'__file__': str(path), '__name__': 'post_cook'}
+    exec(compile(source, str(path), 'exec'), namespace)
+    if not callable(namespace.get('post_cook')):
+        raise ValueError('构建脚本必须提供 post_cook(cooked, work)：' + str(path))
+    return namespace['post_cook']
 
 
 def check_hub_imports(mod, package, path):
@@ -129,7 +155,6 @@ def verify_content(mod, pak, hashes):
 
 def recipe_hash(mod):
     # File checkouts may change line endings without changing a manifest.
-    import hashlib
     return hashlib.sha256(json_text(mod.data).encode('utf-8')).hexdigest()
 
 
@@ -146,6 +171,7 @@ def verify(mod):
 def package(mod, source=None, target_pak=None):
     if mod.generator != 'patch':
         mod.check_sources()
+    post_cook = _post_cook(mod)
     mod.work.mkdir(parents=True, exist_ok=True)
     DIST.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=mod.work) as temp:
@@ -155,6 +181,8 @@ def package(mod, source=None, target_pak=None):
             cooked = patch_packages(mod, base, source, target_pak)
         else:
             cooked = cook(mod, base)
+            if post_cook:
+                post_cook(cooked, base)
         stage = base / 'stage'
         hashes = stage_files(mod, cooked, stage)
         pak = base / mod.pak.name

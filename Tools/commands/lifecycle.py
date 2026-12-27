@@ -353,7 +353,7 @@ def check(args):
 def lifecycle(args):
     if args.pak:
         return check(args)
-    with exclusive():
+    with exclusive(ue=True):
         check(args)
 
 
