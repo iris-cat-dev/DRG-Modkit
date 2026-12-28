@@ -82,3 +82,36 @@ OnHit:
 ```
 
 `hud-check` 对**已生成**资产重载并检查清单指纹、控件树、关键调用、字节码、本地控制器晚到、重复刷新、行显隐、实测布局高度和退出清理。`hud-preview` 用本机 GPU、工程 DPI 和同一蓝图渲染 `Saved/Modkit/<ID>/HudPreview.png`（宽 640–4096、高 360–2160，覆盖上次预览）。这两条命令是在隔离 SDK 世界执行；原生宿主使用空画布声明及显隐输入，预览中 `0、125、250…` 是**布局样例值**，没有零售 HUD 背景。不能据此判定游戏实际取值、原生菜单避让、联机或玩家 HUD 缩放通过。实机另测不同分辨率、开关任务目标和整套 HUD、死亡重生与换图，核对本人一层、数字变化和原有控件、输入均正常。
+
+## 6. 生成逐人结算报表
+
+需要原版累计读数，不必实现第 2 节的自定义伤害采集。公共 SDK 自带 [MissionStats 配方](../../Examples/Mods/MissionStats.json)，直接 `./modkit.cmd build MissionStats`。自建 Mod 用新 ID：
+
+```powershell
+./modkit.cmd new-report MySummary --title "小队战报"
+./modkit.cmd build MySummary
+./modkit.cmd report-check MySummary
+./modkit.cmd report-preview MySummary
+./modkit.cmd verify MySummary
+
+./modkit.cmd new-report MyExtra --style native --row "补给舱" TotalSupplypodsRequested --row "黄金" TotalGoldMined
+./modkit.cmd build MyExtra
+./modkit.cmd report-preview MyExtra --width 1600 --height 900
+./modkit.cmd verify MyExtra
+```
+
+`new-report` 只创建配方，不动已存在的同名工程内容。在 `project-new ID --empty` 创建的轻量工程中，改用该工程的 `./modkit.cmd` 并省略 ID。编辑 `rows` 后重跑 `build`；核验不改写已保存蓝图。交给玩家的五个包是 `InitCave`、`InitSpacerig`、`BP_ReportData`、`DA_ReportData` 和 `WBP_Report`，不覆盖原版。
+
+- `overlay`（默认）在结算右侧显示可收起面板。上方固定小队合计，下方按指标列出每名矿工的昵称、`#PlayerId` 和读数，可滚动。`--title` 最多 40 字符，`--row 标签 字段` 可重复 1–8 次，标签最多 32 字符。默认击杀、开采、救援、死亡。自定义文字是固定文本。
+- `native` 不画独立窗口或总标题，只在各原卡四项下增一行，1–2 个字段，标签最多 12 字符；默认补给舱、黄金。编译时建立第 4 节的四字段虚拟声明，不打入 PAK。不满足原卡父子关系、缺失原高度或无该玩家记录时不接管。复用时刷新，回收时恢复原内容和高度。对其他 Mod 改树以及游戏版本变化，宁可不显示也不替换陌生结构。
+- 两种样式共用 `--row`。可选 `TotalKills`、`TotalMineralsMined`、`TotalRevived`、`TotalDeaths`、`TotalSupplypodsRequested`、`TotalGoldMined`、`TotalMOMsMined`、`TotalXPGained`，不可重复。后四种只有 SDK 声明依据，业务单位、时机和可见端需实测。原生累计数不会给出虫种、致死攻击者、矿种、救援对象；需要明细请查 [游戏事件索引](../reference/游戏事件索引.md) 并自建采集图。
+
+### 跨图与多人边界
+
+`Report/ReportCapture.cpp` 每 0.25 秒从当前 `FSDGameState.PlayerArray` 采样非纯旁观玩家的 `FSDPlayerState.PlayerStatsComponent`。读游戏已复制的累计字段，不回写、不另发加分 RPC。按本局 PlayerId 替换，队伍合计只加差值。合法 0 有行；没拿到组件不造 0；离队者保留最后一次有效值，同名不同 ID 分开，换 ID 视为新人。`OnMatchEnded` 末次采样后封账，结算窗口先出现时也会封账。封账后迟到的复制值不会追补。房主和客机分别显示自己拿到的快照，不能用单端截图证明两端同步。
+
+`Common/DRGSessionData.h` 的 `Create` 用一份 `PrimaryDataAsset` 作登记表，`Declare` 和 `BindDefaults` 让两个入口引用同一资产。`Begin` 以本地 GameInstance 路径分桶，新建临时值对象，用资产自身作 Outer；请求 `AsyncManager` 的 `Permanent` 持有。只有登记表需要对象映射；自定义快照只准基本值及其列表，不留控制器、旧世界或 UI，不写存档。`Take` 在回站入口取走本桶，不能重复消费；`Discard` 仅删除与本入口对象相同的桶。中止、非切图退场丢弃，下一次 `InitCave` 用新桶覆盖旧值。这里按洞穴入口分段，不自动合并连续深潜。
+
+`Report/ReportEntry.cpp` 只在本地控制器有效、鼠标显示、顶层窗口可见且完整类路径匹配第 4 节的结算窗口时挂接。不会主动抢输入。`UI/DRGWidgetBuilder.h` 提供 `Theme`、`Panel`、`SummaryLine`、`Metric`、`Section`、`Button` 等；`CompileSidePanel` 生成折叠、展开及退出解绑。用 `Common/DRGChecks.h` 的 `InWorld`、`AddLocalPlayer`、`Signal`、`Window`、`Prepass`、`Click`、`Render` 复用隔离世界与 GPU 检查；`Prepass` 返回的 Slate 引用要在检查期间保持有效，在世界退出前释放。
+
+`report-check` 用独立进程重载，验证同名、迟到、断线、换序、合法 0、重复刷新、清理、回站取值一次及下局重置。`report-preview` 另用 GPU 在 `Saved/Modkit/<ID>/Report-1280x720.png` 与 `Report-1920x1080.png` 输出布局样例；自选尺寸时同时传宽 640–4096、高 360–2160。原卡是 SDK 模拟容器，不含原版画面。`Click` 派发真实按钮委托，不模拟鼠标命中。工具注入顶层窗口并显式派发退场原因，不加载零售地图；实机仍要核公告期、继续按钮命中、回站 GC 后数据、同进程重进、双端迟加入与末次读数。场次记录见[分层验收](../reference/自动化测试.md)。

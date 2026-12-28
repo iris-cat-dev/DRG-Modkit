@@ -15,6 +15,10 @@ description: 编写、运行与排查 DRG 自动化测试、验证 UE 蓝图运�
 2. 业务 Mod 在隔离副本中生成、单独进程加载、触发真实事件、复查对象状态、退出清理，记录输入与种子。`./modkit.cmd run 名称 -nullrhi` 调用自有验证 Commandlet，`-Verify` 是业务参数，不是所有命令通用。用明确非零退出码报告错误。需要像素或 GPU 的检查不得带 `-nullrhi`。
 3. 给相关边界配反例。例：立即加入/控制器晚到；剩余 80 血受 1000 伤害只记 80；冷却时二次按键；手改资产不被生成器覆盖；虚拟声明不能发包。自动回归在临时工程执行，保留已有成品和常用存档。
 
+**manual 的 L2**：审阅业务代码，给自有 Commandlet 标记 `UCLASS(meta=(DRGVerification="true"))`，仅在 `-Verify` 重载执行、用 `DRGVerification::Write` 记录具体断言；清单声明 `verification`，先 `acceptance-verify ID --commandlet 名称`，再 `acceptance-collect ID`。采集不执行清单命令，`--sdk` 只跑内置验证器。检查当前源包、清单、验证器指纹与本次正常退出记录；旧日志、裸 `run` 或单独一份 JSON 不能证明通过。见[手改工程 SDK 验证](../../../docs/reference/自动化测试.md#manual-接入-sdk-验证)。
+
+**GPU 预览与退场**：另跑 `-AllowCommandletRendering`，去掉 `-nullrhi`。优先用 `DRGChecks::Render`；用 `FWidgetRenderer` 时读回像素和销毁资源前执行 `FlushRenderingCommands()`，完成渲染器清理再拆世界。截图落盘或日志已打印 OK 后也可能在退场崩溃；等进程结束，看最终退出码和错误日志，非零不算通过。
+
 联机基础验证用 `./modkit.cmd build PeerProbe`、`./modkit.cmd peer-test PeerProbe`。用两个 UE 游戏进程跑本机回环和迟加入，证据在 `Saved/Modkit/PeerProbe/PeerTests/`，不代表零售或业务 RPC 通过。实机同局双方有新探针槽时，用 `./modkit.cmd peer-check PeerProbe 房主文件 客机文件` 对照网络角色、场次和三个匹配样本。不要用两份彼此匹配的旧记录代替本局。见[双端复制验证](../../../docs/reference/自动化测试.md#双端复制验证)和 `Tools/tests/peer.py`、`probes.py`。
 
 ## 零售实测

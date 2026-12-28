@@ -39,9 +39,10 @@ Set-Location ../DRG-Projects/RescueNote
 |---|---|---|
 | 长期维护独立 Mod | `./modkit.cmd project-new MyMod --empty` | 新建轻量空工程。业务源码用 `export`，含 SDK 的独立包用 `export --standalone`，公共模板用 `handoff` |
 | 用户界面 | `./modkit.cmd new-hud MyPanel --style native` | [原生 HUD 或独立层](docs/tutorials/HUD与结算.md)，`hud-check` 与 `hud-preview` 检查重载和布局 |
+| 结算与统计 | `./modkit.cmd events 救援`、`./modkit.cmd build MissionStats`、`./modkit.cmd report-preview MissionStats` | [事件索引](docs/reference/游戏事件索引.md)与[逐人结算报表](docs/tutorials/HUD与结算.md#6-生成逐人结算报表)，可创建浮层或原生卡增行 |
 | 自定义设置及译文 | `new ID --modhub --settings fields.json`、`locale-import Texts strings.csv` | [设置页和偏好](docs/guides/ModHub.md)与[多语言配方](docs/tutorials/多语言.md) |
 | 多事件与换图 | `new-trace`、`trace-report`、`lifecycle-check` | [多来源时间线](docs/tutorials/技能与多人.md)与[退场检查](docs/reference/编辑器分析.md)，不是实机结论 |
-| 业务验证 | `acceptance-plan`、`lab-create`、`acceptance-collect` | [分层验收](docs/reference/自动化测试.md)与 [MintCat 隔离场次](docs/reference/MintCat-CLI.md) |
+| 业务验证 | `acceptance-plan`、`acceptance-verify`、`lab-create`、`acceptance-collect` | [分层验收与自定义验证器](docs/reference/自动化测试.md)和 [MintCat 隔离场次](docs/reference/MintCat-CLI.md) |
 | 版本维护 | `mod-history`、`pak-diff`、`release-prepare`、`release-check` | [历史对照](docs/reference/资产分析.md)与[本地发布、备份和恢复](docs/guides/打包.md)，不自动上传 |
 | [Examples/Mods/HelloMiner.json](Examples/Mods/HelloMiner.json) | `./modkit.cmd build HelloMiner` | 普通空间站问候，见[蓝图生成](docs/guides/蓝图生成.md) |
 | [Examples/Mods/HubMiner.json](Examples/Mods/HubMiner.json) | `./modkit.cmd build HubMiner` | 带可选[社区 Mod Hub 设置页](docs/guides/ModHub.md)的问候。宿主另装，无宿主按默认值运行；试玩前先停用 HelloMiner |

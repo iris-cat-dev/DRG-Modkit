@@ -1,0 +1,11 @@
+{
+  "generator": "report",
+  "style": "overlay",
+  "title": "任务统计",
+  "rows": [
+    {"label": "击杀", "member": "TotalKills"},
+    {"label": "开采", "member": "TotalMineralsMined"},
+    {"label": "救援", "member": "TotalRevived"},
+    {"label": "死亡", "member": "TotalDeaths"}
+  ]
+}

@@ -9,6 +9,8 @@ description: DRG 职业技能、额外工具、输入、网络所有权、RPC、
 
 先读[技能与多人](../../../docs/tutorials/技能与多人.md)，用 `./modkit.cmd sdk GetCharacterIDFromCharacter`、`./modkit.cmd sdk OnEnemySpawned` 定位实际入口。列一张对象表，写 Spawn 端、Owner、相关性、状态写入者、销毁条件。仅本地显示的功能不强加网络同步。
 
+查 `./modkit.cmd events 多人` 和[具体事件](../drg-events/SKILL.md)的权限。`BlueprintAssignable` 不是网络广播，`BlueprintAuthorityOnly` 不可指望客机回调，复制字段也不保证还原每一次变化。做[全队统计](../drg-stats/SKILL.md)时先核各端能读的原版快照；自定义事件另核同一业务场次、目标和权威序号，用 [Lab 与 L6](../../../docs/reference/自动化测试.md#授权后的实机接入) 对照迟加入。
+
 1. `InitCave` 可能早于玩家。服务器按 Pawn 登记、去重、重生清理，常驻技能 Actor 复制给所属玩家并设置正确 Owner。客户端自己创建的 Actor 有 Authority 也不代表能向服务器发 RPC。
 2. 本地控制且输入有效才发一次按下请求。服务器验证 Owner、职业、生存状态、冷却、距离和遮挡，自己确定目标，不信任客机的伤害或落点。成功回执从常驻对象发；落点表现不能仅 Owner 可见。
 3. 用服务器时间同步截止时间而非每帧传秒数。命中监听先订阅未来出生再补扫现有对象，按组件去重。消费窗口先置已用再应用附加伤害，防止 OnHit 重入；超时、打断、死亡、离场对称解绑。

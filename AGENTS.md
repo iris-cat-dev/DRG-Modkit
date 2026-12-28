@@ -19,6 +19,7 @@
 | 需要澄清时 | [需求与验收](.agents/skills/drg-requirements/SKILL.md) · [外号、译名和 Wiki](.agents/skills/drg-wiki/SKILL.md) |
 | 环境 | [接手工程、首包与交接](.agents/skills/drg-start/SKILL.md) |
 | 取证 | [资产、字节码和依赖](.agents/skills/drg-analyze/SKILL.md) · [网格与动画](.agents/skills/drg-mesh/SKILL.md) · [材质](.agents/skills/drg-material/SKILL.md) |
+| 统计 | [游戏事件与证据](.agents/skills/drg-events/SKILL.md) · [统计口径与结算](.agents/skills/drg-stats/SKILL.md) |
 | 实现 | [UE C++、Commandlet 与蓝图](.agents/skills/drg-blueprint/SKILL.md) · [虚拟资产与硬引用](.agents/skills/drg-virtual/SKILL.md) |
 | 玩法 | [武器与配装](.agents/skills/drg-weapon/SKILL.md) · [敌人与刷怪](.agents/skills/drg-enemy/SKILL.md) · [地图与生态区](.agents/skills/drg-biome/SKILL.md) · [技能、输入、伤害和联机](.agents/skills/drg-net/SKILL.md) |
 | 表现 | [HUD、结算和语言](.agents/skills/drg-ui/SKILL.md) · [Mod Hub、H 菜单与偏好存档](.agents/skills/drg-modhub/SKILL.md) · [特效](.agents/skills/drg-fx/SKILL.md) · [音效](.agents/skills/drg-audio/SKILL.md) |
@@ -29,6 +30,7 @@
 - `Tools/modkit.py` 负责命令解析与调度。`Tools/commands/` 放检索、Wiki 和编辑器操作，`Tools/core/` 管工程路径、UE、清单和 PAK 约定，`Tools/analysis/` 管资产与接口分析，`Tools/packaging/` 管构建、验包和交接。
 - 长期业务开发用 `project-new ID --empty` 或 `--from-current`，默认轻量工程。在业务目录用 `build`、`verify`、`editor`，业务 C++ 放 `Source/DRGModkitEditor`，不手改共享工作区。旧工程迁移用 `project-migrate ID --root 新工程集`，保留原件。`export` 交接业务源码，`--standalone` 携带 SDK，`handoff` 只交接公共模板。历史版本与变更用 `mod-history`、`pak-diff`。发布先做 `release-check --preflight`，不把本地归档或公开 JSON 比对当作线上发布。
 - 编辑器实现位于 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`。共用建图工具放 `Common/`，普通入口放 `Blueprint/`，社区设置页放 `ModHub/`，只读观测与事件采集放 `Watch/`，双端探针放 `Peer/`，自有音效和静态模型导入放 `Media/`，检查与虚拟声明分别放 `Inspect/`、`Virtual/`。
+- 先用 `events 关键词` 查取数边界。原版统计可直接走 `new-report`、`report-check` 和 `report-preview`。公共会话、场景和验证接口在 `Private/Common`，可复用控件在 `Private/UI`，结算配方、采集与挂接在 `Private/Report`；业务归因规则不写入公共模板。
 - 原生面板、本地化、退场验证分别在 `Private/Hud`、`Private/Locale`、`Private/Lifecycle`。新增公共源码、文档或脚本同步维护 `Tools/packaging/Template.json` 与 `Tools/tests/` 中的隔离回归；确认公共编辑器不含业务代码后执行 `compile --template` 登记指纹。`Examples/Mods/` 放可构建的示例配方，`Examples/Virtual.json` 是声明练习输入，`Tools/tests/fixtures/` 放测试数据。
 
 ## 开发约束

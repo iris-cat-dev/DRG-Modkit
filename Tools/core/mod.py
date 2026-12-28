@@ -15,11 +15,13 @@ HUB_ASSETS = ('SG_Preferences', 'BP_HubBridge', 'WBP_HubSettings')
 HUB_DECLARATIONS = ('_ModHub/IHubMod', '_ModHub/IHubPageWidget')
 HUB_ROOTS = ('modhub', '_modhub')
 PROBES = {'watch': ('WBP_Watch',), 'peer': ('BP_PeerBeacon', 'SG_PeerRecord')}
+REPORT_ASSETS = ('BP_ReportData', 'DA_ReportData', 'WBP_Report')
 MEDIA = {'audio': ('SW_Audio', 'SC_Audio'), 'model': ('SM_Model',)}
 EVENT_LOG = 'SG_WatchEvents'
 GENERATORS = {'starter': ('DRGStarter', 'DRG_STARTER_OK', 'DRG_VERIFY_OK'),
               'watch': ('DRGWatch', 'DRG_WATCH_GENERATED', 'DRG_WATCH_OK'),
               'hud': ('DRGHud', 'DRG_HUD_GENERATED', 'DRG_HUD_OK'),
+              'report': ('DRGReport', 'DRG_REPORT_GENERATED', 'DRG_REPORT_OK'),
               'locale': ('DRGLocale', 'DRG_LOCALE_GENERATED', 'DRG_LOCALE_OK'),
               'trace': ('DRGWatch', 'DRG_TRACE_GENERATED', 'DRG_TRACE_OK'),
               'media': ('DRGMedia', 'DRG_MEDIA_GENERATED', 'DRG_MEDIA_OK'),
@@ -159,9 +161,9 @@ class Mod:
             assets = [data['entry'], 'WBP_Greeting']
             if self.hub:
                 assets.extend(HUB_ASSETS)
-        elif self.generator in ('hud', 'locale', 'trace'):
-            from commands import hud, locale, trace
-            layout = {'hud': hud.layout, 'locale': locale.layout, 'trace': trace.layout}[self.generator]
+        elif self.generator in ('hud', 'locale', 'trace', 'report'):
+            from commands import hud, locale, report, trace
+            layout = {'hud': hud.layout, 'locale': locale.layout, 'trace': trace.layout, 'report': report.layout}[self.generator]
             allowed, assets, declarations, generated_imports = layout(data)
         elif self.generator in PROBES:
             allowed = {'generator', 'entry'}
@@ -180,7 +182,10 @@ class Mod:
                 raise ValueError('patches 必须是以目标包名为键的非空对象。')
             assets = []
         else:
-            allowed = {'generator', 'assets', 'overrides', 'declarations', 'imports'}
+            allowed = {'generator', 'assets', 'overrides', 'declarations', 'imports', 'verification'}
+            if 'verification' in data:
+                from commands.verification import check_verification
+                check_verification(data['verification'])
             assets = packages(data.get('assets', []))
         if data.keys() - allowed:
             raise ValueError('清单包含多余字段：' + ', '.join(sorted(data.keys() - allowed)))
@@ -210,6 +215,9 @@ class Mod:
                             for src, targets in generated_imports.items()}
             if self.generator == 'hud':
                 self.imports[self.owned[0]].extend(self.declarations)
+            elif self.generator == 'report':
+                for entry in ENTRIES:
+                    self.imports[name + '/' + entry].extend(self.declarations)
         elif self.generator == 'media':
             if 'audio' in data:
                 wave, cue = self.owned[:2]
@@ -259,7 +267,7 @@ class Mod:
         # Only retire known generated packages when switching entry, generator or Hub.
         old = []
         for stem in (*ENTRIES, 'WBP_Greeting', *HUB_ASSETS, *PROBES['watch'], *PROBES['peer'],
-                     EVENT_LOG, 'SG_Trace', 'WBP_HudPanel', 'WBP_Locale', *MEDIA['audio'], *MEDIA['model']):
+                     EVENT_LOG, 'SG_Trace', 'WBP_HudPanel', 'WBP_Locale', *REPORT_ASSETS, *MEDIA['audio'], *MEDIA['model']):
             path = folder / (stem + '.uasset')
             if not path.exists() or (path not in targets and path.name not in previous):
                 continue

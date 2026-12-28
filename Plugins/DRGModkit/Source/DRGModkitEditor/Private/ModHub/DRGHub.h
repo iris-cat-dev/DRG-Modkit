@@ -34,8 +34,9 @@ bool Verify(const Recipe& Mod);
 UClass* BuildEntry(const Recipe& Mod, UClass* Greeting);
 UClass* BuildPage(const Recipe& Mod, UClass* Entry, UClass* Interface);
 DRGModkit::Pin Constrain(DRGModkit::Flow& G, const Setting& Item, DRGModkit::Pin Input);
-DRGModkit::Pin ReadField(DRGModkit::Flow& G, DRGModkit::Pin Object, FName Name);
-void WriteField(DRGModkit::Flow& G, DRGModkit::Pin Object, FName Name, DRGModkit::Value Data);
+// Existing independent generators can keep their DRGHub calls; new code uses Flow directly.
+inline DRGModkit::Pin ReadField(DRGModkit::Flow& G, DRGModkit::Pin Object, FName Name) { return G.Read(Object, Name); }
+inline void WriteField(DRGModkit::Flow& G, DRGModkit::Pin Object, FName Name, DRGModkit::Value Data) { G.Write(Object, Name, MoveTemp(Data)); }
 UEdGraph* Implementation(UBlueprint* BP, FName Function);
 void ResultText(UEdGraph* Graph, FName Output, const FString& Text);
 }

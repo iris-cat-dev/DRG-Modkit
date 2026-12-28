@@ -13,25 +13,6 @@ namespace DRGHub
 {
 using namespace DRGModkit;
 
-Pin ReadField(Flow& G, Pin Object, FName Name)
-{
-    auto* Node = G.New<UK2Node_VariableGet>();
-    Node->VariableReference.SetExternalMember(Name, CastChecked<UClass>(Object->PinType.PinSubCategoryObject.Get()));
-    Node->AllocateDefaultPins();
-    Wire(Object, Port(Node, K2::PN_Self));
-    return Port(Node, Name, EGPD_Output);
-}
-
-void WriteField(Flow& G, Pin Object, FName Name, Value Data)
-{
-    auto* Node = G.New<UK2Node_VariableSet>();
-    Node->VariableReference.SetExternalMember(Name, CastChecked<UClass>(Object->PinType.PinSubCategoryObject.Get()));
-    Node->AllocateDefaultPins();
-    Wire(Object, Port(Node, K2::PN_Self));
-    Data.Apply(Port(Node, Name));
-    G.Step(Node);
-}
-
 // Apply the same constraints to UI drafts and previously saved values after a recipe change.
 Pin Constrain(Flow& G, const Setting& Item, Pin Input)
 {
@@ -89,7 +70,7 @@ static void ShowGreeting(Flow& G, UClass* Greeting, bool Demo)
         Pin Missing = G.Branch(G.Valid(Old));
         G.Method(Old, "RemoveFromParent");
         Data = G.Get("Preferences");
-        G.Branch(ReadField(G, Data, "ShowGreeting"));
+        G.Branch(G.Read(Data, "ShowGreeting"));
         Wire(Missing, Port(G.Out->GetOwningNode(), K2::PN_Execute));
     }
     Pin PC = G.Call(Game::StaticClass(), "GetPlayerController", {{"PlayerIndex", 0}});
@@ -100,9 +81,9 @@ static void ShowGreeting(Flow& G, UClass* Greeting, bool Demo)
     Pin Banner = G.Get("Banner");
     if (Demo)
     {
-        Pin Opacity = G.Call(Math::StaticClass(), "FClamp", {{"Value", ReadField(G, Data, "Alpha")}, {"Min", .25f}, {"Max", 1.f}});
+        Pin Opacity = G.Call(Math::StaticClass(), "FClamp", {{"Value", G.Read(Data, "Alpha")}, {"Min", .25f}, {"Max", 1.f}});
         G.Method(Banner, "SetRenderOpacity", {{"InOpacity", Opacity}});
-        Pin Index = ReadField(G, Data, "Palette");
+        Pin Index = G.Read(Data, "Palette");
         Pin Tint = G.Call(Math::StaticClass(), "SelectColor", {{"A", "(R=0.42,G=1,B=1,A=1)"},
             {"B", "(R=1,G=0.36,B=0.5,A=1)"}, {"bPickA", G.Op("EqualEqual_IntInt", Index, 1)}});
         Tint = G.Call(Math::StaticClass(), "SelectColor", {{"A", "(R=1,G=1,B=1,A=1)"}, {"B", Tint},
@@ -125,7 +106,7 @@ static bool BindHub(Flow& G, UClass* Settings, const Recipe& Mod)
     G.Branch(G.Valid(Data));
     for (const Setting& Item : Mod.Settings)
         if (Item.Kind == SettingKind::Number || Item.Kind == SettingKind::Choice)
-            WriteField(G, Data, Item.Field, Constrain(G, Item, ReadField(G, Data, Item.Field)));
+            G.Write(Data, Item.Field, Constrain(G, Item, G.Read(Data, Item.Field)));
     G.Set("Preferences", Data);
     if (Mod.Settings.Num()) G.Invoke("ApplyPreferences");
     if (!G.Compile()) return false;
@@ -212,7 +193,7 @@ UClass* BuildEntry(const Recipe& Mod, UClass* Greeting)
     Key->bConsumeInput = false;
     Key->AllocateDefaultPins();
     G.Resume(Port(Key, "Pressed", EGPD_Output));
-    Pin Chord = ReadField(G, G.Get("Preferences"), "ReplayChord");
+    Pin Chord = G.Read(G.Get("Preferences"), "ReplayChord");
     GetDefault<K2>()->SplitPin(Chord, false);
     G.Branch(G.Call(UKismetInputLibrary::StaticClass(), "EqualEqual_KeyKey",
         {{"A", Port(Key, "Key", EGPD_Output)}, {"B", Chord->SubPins[0]}}));

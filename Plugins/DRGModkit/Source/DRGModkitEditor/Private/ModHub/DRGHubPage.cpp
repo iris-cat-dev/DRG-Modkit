@@ -171,7 +171,7 @@ static void SliderLabel(Flow& G, const Setting& Item)
 static void ReadSettingControl(Flow& G, const Setting& Item, Pin State)
 {
     Pin Input = G.Get(Item.Input);
-    Pin Data = ReadField(G, State, Item.Field);
+    Pin Data = G.Read(State, Item.Field);
     switch (Item.Kind)
     {
     case SettingKind::Toggle:
@@ -212,15 +212,15 @@ static bool Controls(Flow& G, UClass* Entry, const Recipe& Mod)
         if (!G.Compile()) return false;
     }
     G.CustomEvent("ReadPreferences");
-    Pin State = ReadField(G, G.Get("LocalEntry"), "Preferences");
+    Pin State = G.Read(G.Get("LocalEntry"), "Preferences");
     UClass* Settings = CastChecked<UClass>(State->PinType.PinSubCategoryObject.Get());
     if (Demo)
     {
-        G.Method(G.Get("ShowBox"), "SetIsChecked", {{"InIsChecked", ReadField(G, State, "ShowGreeting")}});
+        G.Method(G.Get("ShowBox"), "SetIsChecked", {{"InIsChecked", G.Read(State, "ShowGreeting")}});
         G.Invoke("UpdateSwitch");
-        G.Method(G.Get("AlphaSlider"), "SetValue", {{"InValue", ReadField(G, State, "Alpha")}});
-        G.Method(G.Get("ColorMenu"), "SetSelectedIndex", {{"Index", ReadField(G, State, "Palette")}});
-        G.Method(G.Get("ReplayKey"), "SetSelectedKey", {{"InSelectedKey", ReadField(G, State, "ReplayChord")}});
+        G.Method(G.Get("AlphaSlider"), "SetValue", {{"InValue", G.Read(State, "Alpha")}});
+        G.Method(G.Get("ColorMenu"), "SetSelectedIndex", {{"Index", G.Read(State, "Palette")}});
+        G.Method(G.Get("ReplayKey"), "SetSelectedKey", {{"InSelectedKey", G.Read(State, "ReplayChord")}});
     }
     for (const Setting& Item : Mod.Settings) ReadSettingControl(G, Item, State);
     if (!G.Compile()) return false;
@@ -273,16 +273,16 @@ static bool Controls(Flow& G, UClass* Entry, const Recipe& Mod)
         Pin Draft = G.CastTo(Settings, G.Call(Game::StaticClass(), "CreateSaveGameObject", {{"SaveGameClass", Settings}}));
         if (Event == Apply && Demo)
         {
-            WriteField(G, Draft, "ShowGreeting", G.Method(G.Get("ShowBox"), "IsChecked"));
-            WriteField(G, Draft, "Alpha", G.Method(G.Get("AlphaSlider"), "GetValue"));
-            WriteField(G, Draft, "Palette", G.Method(G.Get("ColorMenu"), "GetSelectedIndex"));
-            WriteField(G, Draft, "ReplayChord", ReadField(G, G.Get("ReplayKey"), "SelectedKey"));
+            G.Write(Draft, "ShowGreeting", G.Method(G.Get("ShowBox"), "IsChecked"));
+            G.Write(Draft, "Alpha", G.Method(G.Get("AlphaSlider"), "GetValue"));
+            G.Write(Draft, "Palette", G.Method(G.Get("ColorMenu"), "GetSelectedIndex"));
+            G.Write(Draft, "ReplayChord", G.Read(G.Get("ReplayKey"), "SelectedKey"));
         }
         if (Event == Apply)
-            for (const Setting& Item : Mod.Settings) WriteField(G, Draft, Item.Field, DraftValue(G, Item));
+            for (const Setting& Item : Mod.Settings) G.Write(Draft, Item.Field, DraftValue(G, Item));
         Pin Failed = G.Branch(G.Call(Game::StaticClass(), "SaveGameToSlot", {{"SaveGameObject", Draft},
-            {"SlotName", ReadField(G, Owner, "PreferenceSlot")}, {"UserIndex", 0}}));
-        WriteField(G, Owner, "Preferences", Draft);
+            {"SlotName", G.Read(Owner, "PreferenceSlot")}, {"UserIndex", 0}}));
+        G.Write(Owner, "Preferences", Draft);
         G.Method(Owner, "ApplyPreferences");
         if (Demo) G.Invoke("ReadPreferences");
         Status(G, Event == Apply ? TEXT("设置已保存。") : TEXT("已恢复并保存默认设置。"));

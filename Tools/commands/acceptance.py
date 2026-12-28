@@ -7,6 +7,7 @@ import re
 import subprocess
 
 from analysis.events import read_events
+from commands import verification
 from core.engine import CONTENT, ROOT, check_modules, engine_dir, exclusive, read_json
 from core.mod import GENERATORS, Mod, json_text, sha256
 from packaging.pack import verify
@@ -15,7 +16,7 @@ from packaging.pack import verify
 LEVELS = {'L1': '静态资产', 'L2': 'SDK 蓝图执行（非零售）', 'L3': '成品核包',
           'L4': '零售单机', 'L5': '同进程退场重进', 'L6': '零售双端与迟加入'}
 ROLES = ('solo', 'host', 'client')
-SDK_GENERATORS = ('starter', 'watch', 'trace', 'hud', 'locale')
+SDK_GENERATORS = ('starter', 'watch', 'trace', 'hud', 'locale', 'report')
 
 
 def register(commands):
@@ -32,6 +33,10 @@ def register(commands):
     plan.add_argument('--max-age-hours', type=int, default=24, help='SDK / 实机证据有效期')
     plan.add_argument('--require', nargs='+', choices=LEVELS, default=['L4', 'L5'], help='必过层，默认 L4 L5')
     plan.set_defaults(handler=create_plan)
+    manual = commands.add_parser('acceptance-verify', help='显式授权并运行 manual 的 SDK 验证器，不生成资产')
+    manual.add_argument('id')
+    manual.add_argument('--commandlet', required=True, help='已审阅、明确启用验证的业务 Commandlet 短名')
+    manual.set_defaults(handler=verify_manual)
     collect = commands.add_parser('acceptance-collect', help='采集当前 SDK / PAK 与指定 Lab 证据，立即判定')
     collect.add_argument('id')
     collect.add_argument('--sdk', action='store_true', help='先在 UE 重载执行 ' + '/'.join(SDK_GENERATORS) + ' 验证器')
@@ -87,6 +92,13 @@ def create_plan(args):
     with path.open('x', encoding='utf-8') as stream:
         stream.write(json_text(plan))
     print(path)
+
+
+def verify_manual(args):
+    mod = Mod(args.id)
+    path = _plan_path(mod)
+    _validate(read_json(path))
+    verification.execute(mod, path, args.commandlet)
 
 
 def _utc(value):
@@ -149,6 +161,8 @@ def _slot(mod, plan, slot, retail):
 
 
 def _sdk(mod, plan, pin, since, detail):
+    if mod.generator == 'manual':
+        return verification.assess(mod, _plan_path(mod), pin, since, detail)
     _require(mod.generator in SDK_GENERATORS, '仅接收带运行断言的验证日志：' + '/'.join(SDK_GENERATORS))
     log = mod.work / 'Verify.log'
     stamp = pin(log)
@@ -157,13 +171,13 @@ def _sdk(mod, plan, pin, since, detail):
     subject = mod.name
     if mod.generator == 'locale':
         subject += ': {} rows, {} cultures'.format(len(mod.data['rows']), len(mod.data['cultures']))
-    elif mod.generator != 'hud':
+    elif mod.generator not in ('hud', 'report'):
         subject = '/Game/' + mod.name + '/' + mod.data['entry']
     marker = GENERATORS[mod.generator][2] + ' ' + subject
     _require(re.search(re.escape(marker) + r'(?=\s|$)', text) and ': Error:' not in text,
              '缺少本 Mod 的 SDK 运行成功标记或日志含错误')
     detail.update(source=str(log.relative_to(ROOT)), marker=marker, synthetic=True)
-    if mod.generator in ('hud', 'locale'):
+    if mod.generator in ('hud', 'locale', 'report'):
         return  # The commandlet exercises the widgets; there is no business event stream.
     if mod.generator == 'starter':
         _require('DRG_WAIT_OK ' in text or 'DRG_HUB_OK ' in text, '缺少入口蓝图执行记录')
@@ -357,6 +371,12 @@ def _assess(mod, folder, request, collecting):
             item[role] = _measure(plan, data['readings'], data['events'])
         item['matched_sequences'] = _network(result['runs']['host'], result['runs']['client'])
 
+    def sdk(item):
+        if mod.generator == 'manual':
+            _require(levels['L1']['passed'], '无法核对当前源包与声明，拒绝 manual SDK 证明')
+        sdk_since = max(since, *(v['mtime_ns'] / 1e9 for v in files.values()))
+        _sdk(mod, plan, pin, sdk_since, item)
+
     def load(role):
         _require(levels['L3']['passed'], '缺少可核对的当前包')
         detail = result['runs'][role] = {}
@@ -372,8 +392,7 @@ def _assess(mod, folder, request, collecting):
         since = max(since, now.timestamp() - plan['max_age_hours'] * 3600)
         _require(since <= _utc(request['collected_at']) <= now.timestamp(), '采集已过期或早于计划和配方')
         check('L1', sources)
-        sdk_since = max(since, *(v['mtime_ns'] / 1e9 for v in files.values()))
-        check('L2', lambda item: _sdk(mod, plan, pin, sdk_since, item))
+        check('L2', sdk)
         check('L3', package)
         check('L4', solo)
         check('L5', lifecycle)
@@ -398,6 +417,8 @@ def collect_evidence(args):
     mod = Mod(args.id)
     _validate(read_json(_plan_path(mod)))
     if args.sdk:
+        if mod.generator == 'manual':
+            raise ValueError('禁止 --sdk 自动运行清单命令；请显式执行 acceptance-verify ID --commandlet 已审阅的名称。')
         _require(mod.generator in SDK_GENERATORS, '--sdk 需要 ' + '/'.join(SDK_GENERATORS))
         with exclusive(ue=True):
             check_modules(engine_dir())

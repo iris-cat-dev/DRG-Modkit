@@ -1,5 +1,4 @@
 #include "Watch.h"
-#include "ModHub/DRGHub.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/ActorComponent.h"
@@ -39,13 +38,13 @@ static Pin Number(Flow& G, Pin Data, bool Wide = false)
 
 static void Display(Flow& G, FName Label, Pin Caption)
 {
-    G.Method(DRGHub::ReadField(G, G.Get("WatchPanel"), Label), "SetText", {{"InText", Caption}});
+    G.Method(G.Read(G.Get("WatchPanel"), Label), "SetText", {{"InText", Caption}});
 }
 
 static Pin ReadValue(Flow& G, const Recipe& Mod)
 {
     Pin Target = G.Get(Mod.Key("WatchTarget"));
-    return Mod.Getter ? G.Method(Target, Mod.Member) : DRGHub::ReadField(G, Target, Mod.Member);
+    return Mod.Getter ? G.Method(Target, Mod.Member) : G.Read(Target, Mod.Member);
 }
 
 static Pin Reading(Flow& G, const Recipe& Mod)
@@ -265,10 +264,10 @@ bool GenerateTrace(const TArray<Recipe>& Sources)
     G.Branch(G.Not(G.Sys("IsDedicatedServer")));
     StartCapture(G, First, Record.BP->GeneratedClass);
     auto* Guid = UKismetGuidLibrary::StaticClass();
-    DRGHub::WriteField(G, G.Get("WatchRecord"), "TraceSession", G.Call(Guid, "Conv_GuidToString", {{"InGuid", G.Call(Guid, "NewGuid")}}));
-    DRGHub::WriteField(G, G.Get("WatchRecord"), "TraceEntry", FPackageName::GetLongPackageAssetName(First.EntryPath));
-    DRGHub::WriteField(G, G.Get("WatchRecord"), "TraceOrigin", G.Get("TraceOrigin"));
-    DRGHub::WriteField(G, G.Get("WatchRecord"), "TraceCount", Sources.Num());
+    G.Write(G.Get("WatchRecord"), "TraceSession", G.Call(Guid, "Conv_GuidToString", {{"InGuid", G.Call(Guid, "NewGuid")}}));
+    G.Write(G.Get("WatchRecord"), "TraceEntry", FPackageName::GetLongPackageAssetName(First.EntryPath));
+    G.Write(G.Get("WatchRecord"), "TraceOrigin", G.Get("TraceOrigin"));
+    G.Write(G.Get("WatchRecord"), "TraceCount", Sources.Num());
     for (const Recipe& Mod : Sources) SourceMetadata(G, Mod);
     // Publish this run even when no event fires; never mistake an older slot for a quiet run.
     G.Set("WatchWritten", -1);

@@ -13,6 +13,7 @@
 | 创建、迁移或交接独立工程 | `project-new ID --empty`、`project-list`、`project-migrate ID --root 新目录`、`project-upgrade ID`、`project-doctor ID --frozen`、`export [ID] [--standalone]` | [轻量工程与作者源码](getting-started/快速开始.md#按-mod-建独立工程) |
 | 研究 mod.io 历史版本和资产变化 | `mod-history files.json --search 关键词`、`pak-diff old.pak new.pak --details` | [版本对照](reference/资产分析.md) |
 | 检查换图退场及业务证据 | `lifecycle-check ID --strict`、`acceptance-plan`、`acceptance-collect`、`acceptance-report` | [退场静态检查](reference/编辑器分析.md)与[业务验收](reference/自动化测试.md) |
+| 查事件、统计口径与任务报表 | `events 救援`、`new-report MyReport`、`build MissionStats`、`report-check MissionStats`、`report-preview MissionStats` | [游戏事件索引](reference/游戏事件索引.md) · [结算模板](tutorials/HUD与结算.md#6-生成逐人结算报表) |
 | 编排隔离实机与清理 | `lab-create` → `lab-deploy` → `lab-launch` → `lab-capture` → `lab-report` → `lab-clean` | [实验副本、授权和回收](reference/MintCat-CLI.md) |
 | 生成原生面板、参数设置和语言包 | `new-hud`、`new ID --modhub --settings fields.json`、`locale-import` / `locale-export` / `locale-check` | [HUD](tutorials/HUD与结算.md) · [设置](guides/ModHub.md) · [语言](tutorials/多语言.md) |
 | 同场多个委托的发生顺序与间隔 | `new-trace`、`trace-read`、`trace-report`、`trace-compare` | [采集和关联](tutorials/技能与多人.md) |
@@ -37,7 +38,7 @@
 
 ## 查名称与需求
 
-- `skills` 列出 19 个技能；`skills drg-requirements`、`skills drg-modhub` 或 `skills drg-test` 读取单篇。按任务选择，不用按顺序执行。目标明确时直接做，有关键歧义时再参考 [drg-requirements](../.agents/skills/drg-requirements/SKILL.md)。
+- `skills` 列出项目技能；`skills drg-events`、`skills drg-stats`、`skills drg-modhub` 或 `skills drg-test` 读取单篇。按任务选择，不用按顺序执行。目标明确时直接做，有关键歧义时再参考 [drg-requirements](../.agents/skills/drg-requirements/SKILL.md)。
 - `skills drg-wiki` 说明如何辨认玩家外号。`wiki 喷子`、`wiki 喷子 --lang en`、`wiki "Grappling Hook"` 是可选联网查询，使用 Python 标准库。含中文默认查[中文 BWIKI](https://wiki.biligame.com/drg/)，其他默认查[英文 DRG Wiki](https://deeprockgalactic.wiki.gg/)。`--lang zh` 或 `--lang en` 指定站点；少数外号会展开为搜索词，不是通用翻译。只提交公开关键词，离线时用外观、动作和场景辨认。
 - `sdk OnDeathDetailed` 只读 `Source/FSD`、`Source/FSDEngine` 中的类、字段和函数签名。Wiki 不能证明本机版本的资产路径和实际数值，SDK 也不是游戏实现；需要零售证据时用有权读取的匹配版本做[资产分析](reference/资产分析.md)。
 
@@ -63,6 +64,8 @@
 | 随附可执行文件与许可 | `Tools/bin/repak/`、`Tools/bin/UAssetStudio/`。更新时核对[工具来源、版本、SHA-256 与授权](reference/资产分析.md#3-工具来源) |
 
 编辑器 C++ 在 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`：`Blueprint/DRGStarterCommandlet.*` 负责普通入口生成与验证，`Common/DRGGraph.*` 提供共用建图工具（`#include "Common/DRGGraph.h"`）。Hub 设置放 `ModHub/`，原生面板放 `Hud/`，语言切换放 `Locale/`，观测与事件采集放 `Watch/`，退场演练放 `Lifecycle/`，双端探针放 `Peer/`，音效与静态网格导入放 `Media/`，编辑器分析放 `Inspect/`，虚拟声明放 `Virtual/`。修改 C++ 后先 `compile`，再重新生成相关资产；为新行为补上[回归与实机验收](reference/自动化测试.md)。
+
+报表由 `Tools/commands/report.py` 与 `Private/Report/` 生成。`Private/UI/` 提供控件和主题，`Common/DRGSessionData.h`、`DRGChecks.h`、`DRGVerification.h` 分别用于跨图值快照、运行夹具和自定义 `manual` 验证。`events` 查证据，`event-read` 解观测存档，两者不混用。
 
 文档按读者任务维护：首次操作放 `getting-started/`，制作流程放 `guides/`，命令细节、证据与排错放 `reference/`，玩法路线放 `tutorials/`。新增文章在本页登记；若影响 AI 协作，同时更新 [AGENTS.md](../AGENTS.md) 和相应项目技能。
 

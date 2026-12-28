@@ -1,6 +1,6 @@
 #include "DRGLocaleCommandlet.h"
 #include "DRGLocale.h"
-#include "ModHub/DRGHub.h"
+#include "Common/DRGGraph.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintGeneratedClass.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
@@ -115,7 +115,7 @@ static void ShowPreview(Flow& G, UClass* Panel)
     Pin Created = G.Call(UWidgetBlueprintLibrary::StaticClass(), "Create", {{"WidgetType", Panel}, {"OwningPlayer", PC}});
     G.Branch(G.Valid(Created));
     G.Set("LocalePanel", G.CastTo(Panel, Created));
-    G.Method(DRGHub::ReadField(G, G.Get("LocalePanel"), "LocaleCaption"), "SetText", {{"InText", G.Get("RegisteredText")}});
+    G.Method(G.Read(G.Get("LocalePanel"), "LocaleCaption"), "SetText", {{"InText", G.Get("RegisteredText")}});
     G.Method(G.Get("LocalePanel"), "AddToViewport", {{"ZOrder", 10}});
     G.Sys("Delay", {{"Duration", 8.f}});
     Pin Timeout = G.Out;

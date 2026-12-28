@@ -112,16 +112,40 @@ Flow::Flow(const FString& Path, UClass* Parent)
     while (Graph->Nodes.Num()) Graph->Nodes.Last()->DestroyNode();
 }
 
-void Flow::Field(FName Name, FName Category, UObject* Type, bool Replicated, const FString& Default)
+static FEdGraphPinType GraphType(FName Category, UObject* Type, EPinContainerType Container = EPinContainerType::None)
 {
     FEdGraphPinType T;
     T.PinCategory = Category;
     T.PinSubCategoryObject = Type;
+    T.ContainerType = Container;
+    return T;
+}
+
+static void AddField(UBlueprint* BP, FName Name, const FEdGraphPinType& T, bool Replicated = false, const FString& Default = FString())
+{
     if (!FBlueprintEditorUtils::AddMemberVariable(BP, Name, T, Default))
         UE_LOG(LogDRGGraph, Fatal, TEXT("Cannot add %s"), *Name.ToString());
     auto& V = BP->NewVariables.Last();
     V.Category = FText::FromString(BP->GetName());
     if (Replicated) V.PropertyFlags |= CPF_Net;
+}
+
+void Flow::Field(FName Name, FName Category, UObject* Type, bool Replicated, const FString& Default)
+{
+    AddField(BP, Name, GraphType(Category, Type), Replicated, Default);
+}
+
+void Flow::ArrayField(FName Name, FName Category, UObject* Type)
+{
+    AddField(BP, Name, GraphType(Category, Type, EPinContainerType::Array));
+}
+
+void Flow::MapField(FName Name, FName KeyCategory, FName ValueCategory, UObject* KeyType, UObject* ValueType)
+{
+    FEdGraphPinType T = GraphType(KeyCategory, KeyType, EPinContainerType::Map);
+    T.PinValueType.TerminalCategory = ValueCategory;
+    T.PinValueType.TerminalSubCategoryObject = ValueType;
+    AddField(BP, Name, T);
 }
 
 bool Flow::Compile()
@@ -195,19 +219,28 @@ UK2Node_CustomEvent* Flow::Callback(const FString& Name, UFunction* Signature)
 {
     return UK2Node_CustomEvent::CreateFromFunction(FVector2D::ZeroVector, Graph, Name, Signature, false);
 }
-void Flow::CustomEvent(FName Name)
+
+UK2Node_CustomEvent* Flow::CustomEvent(FName Name, std::initializer_list<EventParam> Params)
 {
     auto* E = New<UK2Node_CustomEvent>();
     E->CustomFunctionName = Name;
     E->AllocateDefaultPins();
+    for (const auto& Param : Params)
+    {
+        Pin P = E->CreateUserDefinedPin(Param.Name, GraphType(Param.Category, Param.Type), EGPD_Output);
+        if (!P || P->PinName != Param.Name)
+            UE_LOG(LogDRGGraph, Fatal, TEXT("Cannot declare event parameter %s.%s"), *Name.ToString(), *Param.Name.ToString());
+    }
     Out = Port(E, K2::PN_Then, EGPD_Output);
+    return E;
 }
 
-void Flow::Invoke(FName Name)
+void Flow::Invoke(FName Name, Args Inputs)
 {
     auto* N = New<UK2Node_CallFunction>();
     N->FunctionReference.SetSelfMember(Name);
     N->AllocateDefaultPins();
+    for (const auto& In : Inputs) In.Source.Apply(Port(N, In.Name));
     Step(N);
 }
 
@@ -230,6 +263,35 @@ Pin Flow::ArrayAt(Pin Array, Value Index)
 Pin Flow::ArrayLength(Pin Array)
 {
     return Port(ArrayCall(*this, "Array_Length", Array), K2::PN_ReturnValue, EGPD_Output);
+}
+
+Pin Flow::ArrayAdd(Pin Array, Value Item)
+{
+    auto* N = ArrayCall(*this, "Array_Add", Array);
+    Item.Apply(Port(N, "NewItem"));
+    Step(N);
+    return Port(N, K2::PN_ReturnValue, EGPD_Output);
+}
+
+Pin Flow::ArrayFind(Pin Array, Value Item)
+{
+    auto* N = ArrayCall(*this, "Array_Find", Array);
+    Item.Apply(Port(N, "ItemToFind"));
+    return Port(N, K2::PN_ReturnValue, EGPD_Output);
+}
+
+void Flow::ArraySet(Pin Array, Value Index, Value Item, bool Grow)
+{
+    auto* N = ArrayCall(*this, "Array_Set", Array);
+    Index.Apply(Port(N, "Index"));
+    Item.Apply(Port(N, "Item"));
+    Value(Grow ? "true" : "false").Apply(Port(N, "bSizeToFit"));
+    Step(N);
+}
+
+void Flow::ArrayClear(Pin Array)
+{
+    Step(ArrayCall(*this, "Array_Clear", Array));
 }
 
 UK2Node_CustomEvent* Flow::Bind(Pin Target, UClass* Type, FName Name, const FString& CallbackName)

@@ -1,8 +1,5 @@
 #include "Watch.h"
-#include "ModHub/DRGHub.h"
 #include "GameFramework/SaveGame.h"
-#include "K2Node_CallArrayFunction.h"
-#include "Kismet/KismetArrayLibrary.h"
 #include "Kismet/KismetStringLibrary.h"
 #include "UObject/EnumProperty.h"
 
@@ -93,7 +90,7 @@ void CaptureFields(Flow& G, const Recipe& Mod, UClass* RecordClass)
     G.CustomEvent("WatchFlush");
     G.Branch(G.Valid(G.Get("WatchRecord")));
     G.Branch(G.Op("NotEqual_IntInt", G.Get("WatchWritten"), G.Get("WatchTotal")));
-    DRGHub::WriteField(G, G.Get("WatchRecord"), "WatchTotal", G.Get("WatchTotal"));
+    G.Write(G.Get("WatchRecord"), "WatchTotal", G.Get("WatchTotal"));
     G.Branch(G.Call(Game::StaticClass(), "SaveGameToSlot", {{"SaveGameObject", G.Get("WatchRecord")},
         {"SlotName", G.Get("WatchSlot")}, {"UserIndex", 0}}));
     G.Set("WatchWritten", G.Get("WatchTotal"));
@@ -101,11 +98,11 @@ void CaptureFields(Flow& G, const Recipe& Mod, UClass* RecordClass)
 
 void SourceMetadata(Flow& G, const Recipe& Mod)
 {
-    DRGHub::WriteField(G, G.Get("WatchRecord"), Mod.Key("WatchClass"), Mod.Target->GetPathName());
-    DRGHub::WriteField(G, G.Get("WatchRecord"), Mod.Key("WatchEvent"), Mod.Event->GetName());
-    DRGHub::WriteField(G, G.Get("WatchRecord"), Mod.Key("WatchMember"), Mod.Member.ToString());
-    DRGHub::WriteField(G, G.Get("WatchRecord"), Mod.Key("WatchSignature"), Mod.Signature);
-    if (!Mod.Prefix.IsEmpty()) DRGHub::WriteField(G, G.Get("WatchRecord"), Mod.Key("WatchName"), Mod.Alias);
+    G.Write(G.Get("WatchRecord"), Mod.Key("WatchClass"), Mod.Target->GetPathName());
+    G.Write(G.Get("WatchRecord"), Mod.Key("WatchEvent"), Mod.Event->GetName());
+    G.Write(G.Get("WatchRecord"), Mod.Key("WatchMember"), Mod.Member.ToString());
+    G.Write(G.Get("WatchRecord"), Mod.Key("WatchSignature"), Mod.Signature);
+    if (!Mod.Prefix.IsEmpty()) G.Write(G.Get("WatchRecord"), Mod.Key("WatchName"), Mod.Alias);
 }
 
 void StartCapture(Flow& G, const Recipe& Mod, UClass* RecordClass)
@@ -115,7 +112,7 @@ void StartCapture(Flow& G, const Recipe& Mod, UClass* RecordClass)
     G.Branch(G.Valid(G.Get("WatchRecord")));
     Pin Network = G.Call(Math::StaticClass(), "SelectString", {{"A", "Host"}, {"B", "Client"}, {"bPickA", G.Sys("IsServer")}});
     Pin Side = G.Call(Math::StaticClass(), "SelectString", {{"A", "Standalone"}, {"B", Network}, {"bPickA", G.Sys("IsStandalone")}});
-    DRGHub::WriteField(G, G.Get("WatchRecord"), "WatchSide", Side);
+    G.Write(G.Get("WatchRecord"), "WatchSide", Side);
     if (Mod.Prefix.IsEmpty()) SourceMetadata(G, Mod);
     G.Set("WatchSaveTimer", G.Sys("K2_SetTimer", {{"Object", G.Self()}, {"FunctionName", "WatchFlush"},
         {"Time", SavePeriod}, {"bLooping", "true"}}));
@@ -130,14 +127,7 @@ void CaptureEvent(Flow& G, const Recipe& Mod, UK2Node_CustomEvent* Callback, Pin
     Pin Index = G.Op("Percent_IntInt", G.Get(Mod.Key("WatchTotal")), Capacity);
     auto Store = [&](FName Name, Pin Item)
     {
-        auto* Node = G.New<UK2Node_CallArrayFunction>();
-        Node->SetFromFunction(UKismetArrayLibrary::StaticClass()->FindFunctionByName("Array_Set"));
-        Node->AllocateDefaultPins();
-        Wire(DRGHub::ReadField(G, G.Get("WatchRecord"), Mod.Key(Name)), Node->GetTargetArrayPin());
-        Wire(Index, Port(Node, "Index"));
-        Wire(Item, Port(Node, "Item"));
-        Value("true").Apply(Port(Node, "bSizeToFit"));
-        G.Step(Node);
+        G.ArraySet(G.Read(G.Get("WatchRecord"), Mod.Key(Name)), Index, Item, true);
     };
     Store("WatchTimes", G.Time());
     Store("WatchTargets", G.Sys("GetObjectName", {{"Object", G.Get(Mod.Key("WatchTarget"))}}));
@@ -157,7 +147,7 @@ void CaptureEvent(Flow& G, const Recipe& Mod, UK2Node_CustomEvent* Callback, Pin
         Store("WatchSeq", G.Op("Add_IntInt", G.Get("WatchTotal"), 1));
         FName Count = Mod.Key("WatchTotal");
         G.Set(Count, G.Op("Add_IntInt", G.Get(Count), 1));
-        DRGHub::WriteField(G, G.Get("WatchRecord"), Count, G.Get(Count));
+        G.Write(G.Get("WatchRecord"), Count, G.Get(Count));
     }
 }
 

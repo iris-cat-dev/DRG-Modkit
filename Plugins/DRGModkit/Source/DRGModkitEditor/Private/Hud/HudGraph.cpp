@@ -1,5 +1,4 @@
 #include "Hud.h"
-#include "ModHub/DRGHub.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/ActorComponent.h"
@@ -13,7 +12,6 @@
 namespace DRGHud
 {
 using namespace DRGModkit;
-using DRGHub::ReadField;
 
 static void Join(Flow& G, Pin Other)
 {
@@ -23,7 +21,7 @@ static void Join(Flow& G, Pin Other)
 static Pin Format(Flow& G, const Row& Line)
 {
     Pin Source = G.Get(Line.Source);
-    Pin Data = Line.Getter ? G.Method(Source, Line.Member) : ReadField(G, Source, Line.Member);
+    Pin Data = Line.Getter ? G.Method(Source, Line.Member) : G.Read(Source, Line.Member);
     UClass* Text = UKismetTextLibrary::StaticClass();
     if (Line.Scalar->IsA<FBoolProperty>()) return G.Call(Text, "Conv_BoolToText", {{"InBool", Data}});
     if (Line.Scalar->IsA<FByteProperty>()) return G.Call(Text, "Conv_ByteToText", {{"Value", Data}});
@@ -83,9 +81,9 @@ static void Paint(Flow& G, const Recipe& Mod)
         Pin Hide = G.Branch(Present);
         Join(G, Written);
         Join(G, Same);
-        Pin Box = ReadField(G, G.Get("HudPanel"), Line.Line);
+        Pin Box = G.Read(G.Get("HudPanel"), Line.Line);
         G.Method(Box, "SetVisibility", {{"InVisibility", "HitTestInvisible"}});
-        Pin Block = ReadField(G, G.Get("HudPanel"), Line.ValueBlock);
+        Pin Block = G.Read(G.Get("HudPanel"), Line.ValueBlock);
         Pin Text = G.Get(Line.Reading);
         Same = G.Branch(G.Not(G.Call(UKismetTextLibrary::StaticClass(), "EqualEqual_TextText",
             {{"A", G.Method(Block, "GetText")}, {"B", Text}})));
@@ -130,7 +128,7 @@ static void Mount(Flow& G, const Recipe& Mod, UClass* Panel)
     if (Mod.Native)
     {
         Release.Add(G.Branch(G.Valid(G.Get("HudMain"))));
-        Canvas = ReadField(G, G.Get("HudMain"), "AllCameraModes");
+        Canvas = G.Read(G.Get("HudMain"), "AllCameraModes");
         Release.Add(G.Branch(G.Valid(Canvas)));
     }
     Pin Exists = G.Branch(G.Not(G.Valid(G.Get("HudPanel"))));

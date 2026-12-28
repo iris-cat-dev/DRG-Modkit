@@ -18,6 +18,12 @@ description: 用 UE4 编辑器 C++、Commandlet、K2 Flow 生成 DRG 蓝图，�
 
 缺引脚时按日志里的节点和真实引脚名修复；原生函数不在 SDK 时先核版本和反射可见性，而不是造同名插件函数。若 UE 里正常、进游戏继承了父值，对比父声明和零售 CDO；同值可能未序列化差异。报告生成源、清单、资产路径和重载日志，不能以截图代替逻辑验证。
 
+## 公共 Flow 原语
+
+- 跨对象用 `Read`、`Write`；结构体用 `Port(G.BreakStruct(Data), 成员名, EGPD_Output)`；`EnumEqual` 比较反射枚举值。整数、浮点或文本用 `ToString`，`Concat` 拼接后 `ToText` 转不随语言变化的文本。不要为这些操作引用 ModHub 或复制手工节点代码。
+- [事件参数与容器](../../../docs/guides/蓝图生成.md#事件参数与容器)：`CustomEvent` 传形参表，取输出接事件体，`Compile()` 成功再用 `Invoke` 按引脚名传参。`ArrayField`、`MapField` 声明容器；增改清空接变量引脚。`MapAdd` 可覆盖，`MapFind` 用 `&Found` 区分未命中和零值，修改前要保留的结果先写字段。
+- [按注册记录解绑](../../../docs/guides/蓝图生成.md#按注册记录解绑)：目标存入字段并判活，再 `Listen`；回调体退出后游标回到绑定线。在同一 `Flow` 的所有 `Listen` 之后生成 `UnlistenAll`，让重绑和退场都在改写旧引用前执行它。`Bind` 不纳入自动配对。`StartTimer`、`StopTimer` 共用 `FTimerHandle` 字段。SDK 中用 `DRGChecks::InWorld`、`Signal` 触发真实图；参照 `Common/DRGGraphCheck.cpp` 保留旧源再次触发，检查无残留且不影响旁路监听。
+
 ## 生命周期：先核清理线，再测退场
 
 ```powershell

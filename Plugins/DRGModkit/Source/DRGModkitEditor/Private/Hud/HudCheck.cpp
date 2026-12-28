@@ -1,4 +1,5 @@
 #include "Hud.h"
+#include "Common/DRGChecks.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetBlueprintGeneratedClass.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
@@ -7,25 +8,14 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
-#include "Engine/Engine.h"
-#include "Engine/GameInstance.h"
-#include "Engine/LocalPlayer.h"
-#include "Engine/UserInterfaceSettings.h"
 #include "Engine/World.h"
-#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
-#include "ImageUtils.h"
-#include "Interfaces/ISlateNullRendererModule.h"
-#include "Interfaces/ISlateRHIRendererModule.h"
-#include "Misc/App.h"
 #include "Misc/PackageName.h"
-#include "Slate/WidgetRenderer.h"
 #include "TimerManager.h"
 #include "UObject/MetaData.h"
 #include "UObject/TextProperty.h"
 #include "WidgetBlueprint.h"
-#include "Widgets/Layout/SDPIScaler.h"
 
 namespace DRGHud
 {
@@ -92,22 +82,12 @@ static bool Preview(const Recipe& Mod, UUserWidget* Screen)
 {
     const TCHAR* Params = FCommandLine::Get();
     if (!FParse::Param(Params, TEXT("Preview"))) return true;
-    if (GUsingNullRHI || !FApp::CanEverRender()) return Fail(TEXT("preview needs -AllowCommandletRendering, not -nullrhi"));
     FIntPoint Size(1920, 1080);
     FParse::Value(Params, TEXT("HudWidth="), Size.X);
     FParse::Value(Params, TEXT("HudHeight="), Size.Y);
     if (Size.X < 640 || Size.X > 4096 || Size.Y < 360 || Size.Y > 2160) return Fail(TEXT("preview dimensions"));
-    const float DPI = GetDefault<UUserInterfaceSettings>()->GetDPIScaleBasedOnSize(Size);
-    auto Slate = SNew(SDPIScaler).DPIScale(DPI)[Screen->TakeWidget()];
-    FWidgetRenderer Renderer(false);
-    auto* Target = Renderer.DrawWidget(Slate, FVector2D(Size));
-    const FString Folder = FPaths::ProjectSavedDir() / TEXT("Modkit") / Mod.Id;
-    if (!Target || !IFileManager::Get().MakeDirectory(*Folder, true)) return Fail(TEXT("render target or preview directory"));
-    const FString Path = Folder / TEXT("HudPreview.png");
-    TUniquePtr<FArchive> File(IFileManager::Get().CreateFileWriter(*Path));
-    if (!File || !FImageUtils::ExportRenderTarget2DAsPNG(Target, *File) || !File->Close()) return Fail(TEXT("write preview PNG"));
-    UE_LOG(LogTemp, Display, TEXT("HUD SDK fixtures, %dx%d DPI=%g: %s"), Size.X, Size.Y, DPI, *Path);
-    return true;
+    const FString Path = FPaths::ProjectSavedDir() / TEXT("Modkit") / Mod.Id / TEXT("HudPreview.png");
+    return DRGChecks::Render(Screen, Size, FPaths::ConvertRelativePathToFull(Path));
 }
 
 static bool Exercise(UWorld* World, UClass* Entry, const Recipe& Mod)
@@ -124,11 +104,8 @@ static bool Exercise(UWorld* World, UClass* Entry, const Recipe& Mod)
     Tick(0.f);
     Tick(Period + .01f);
     if (!Timers.TimerExists(Handle) || Object("HudPanel")) return Fail(TEXT("waiting without controller"));
-    auto* PC = World->SpawnActor<APlayerController>();
+    auto* PC = DRGChecks::AddLocalPlayer(World);
     if (!PC) return Fail(TEXT("spawn local player"));
-    auto* Player = NewObject<ULocalPlayer>(GEngine);
-    World->GetGameInstance()->AddLocalPlayer(Player, 0);
-    PC->SetPlayer(Player);
     Tick(Period);
 
     // The SDK has no BP_HUD implementation. Supply only its return widget and visibility decision,
@@ -153,6 +130,7 @@ static bool Exercise(UWorld* World, UClass* Entry, const Recipe& Mod)
     if (!Panel || Panel->GetOwningPlayer() != PC || Object("HudOwner") != PC) return Fail(TEXT("local owner"));
     Invoke("HudMount");
     if (Panel != Object("HudPanel")) return Fail(TEXT("single widget on refresh"));
+    if (Panel->IsInViewport() == Mod.Native) return Fail(TEXT("viewport mount"));
     if (Canvas)
     {
         auto* Slot = Cast<UCanvasPanelSlot>(Panel->Slot);
@@ -177,7 +155,7 @@ static bool Exercise(UWorld* World, UClass* Entry, const Recipe& Mod)
             Panel->GetWidgetFromName(Line.Line)->GetVisibility() != ESlateVisibility::Collapsed)) return Fail(TEXT("lost pawn"));
 
     UUserWidget* Screen = Main ? Main : Panel;
-    auto Slate = Screen->TakeWidget();
+    TSharedPtr<SWidget> Slate;
     auto* Card = Panel->GetWidgetFromName("HudCard");
     if (!Card) return Fail(TEXT("card missing"));
     auto Paint = [&](int32 Count)
@@ -190,7 +168,7 @@ static bool Exercise(UWorld* World, UClass* Entry, const Recipe& Mod)
                 FText::AsCultureInvariant(FString::FromInt(I * 125)));
         }
         Invoke("HudPaint");
-        Slate->SlatePrepass(1.f);
+        Slate = DRGChecks::Prepass(Screen);
         if (Panel->GetVisibility() != (Count ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed)) return false;
         for (int32 I = 0; I < Mod.Rows.Num(); ++I)
         {
@@ -215,7 +193,8 @@ static bool Exercise(UWorld* World, UClass* Entry, const Recipe& Mod)
     }
     if (!Paint(Mod.Rows.Num()) || !Preview(Mod, Screen)) return false;
     Actor->RouteEndPlay(EEndPlayReason::LevelTransition);
-    if (Timers.TimerExists(Handle) || Object("HudOwner") || Object("HudPanel") || Panel->GetParent()) return Fail(TEXT("EndPlay release"));
+    if (Timers.TimerExists(Handle) || Object("HudOwner") || Object("HudPanel") || Panel->GetParent() || Panel->IsInViewport())
+        return Fail(TEXT("EndPlay release"));
     for (const auto& Line : Mod.Rows) if (Object(Line.Source)) return Fail(TEXT("source retained"));
     if (Canvas && (Object("HudMain") || Canvas->GetChildrenCount() != 1 || Canvas->GetChildAt(0) != Sibling ||
         Sibling->GetVisibility() != ESlateVisibility::Hidden)) return Fail(TEXT("native UI changed"));
@@ -234,25 +213,6 @@ bool Verify(const Recipe& Mod)
     if (Defaults->bIsFocusable || Defaults->GetVisibility() != ESlateVisibility::HitTestInvisible) return Fail(TEXT("input visibility"));
     auto* BP = LoadObject<UBlueprint>(nullptr, *Asset(Mod.EntryPath));
     if (!CheckGraph(BP, Class, Mod)) return Fail(TEXT("entry bytecode, references or recipe drift; regenerate from current recipe"));
-    if (!FSlateApplication::IsInitialized())
-    {
-        FSlateApplication::Create();
-        auto& Modules = FModuleManager::Get();
-        auto Renderer = GUsingNullRHI
-            ? Modules.LoadModuleChecked<ISlateNullRendererModule>("SlateNullRenderer").CreateSlateNullRenderer()
-            : Modules.LoadModuleChecked<ISlateRHIRendererModule>("SlateRHIRenderer").CreateSlateRHIRenderer();
-        FSlateApplication::Get().InitializeRenderer(Renderer);
-    }
-    FEditorScriptExecutionGuard Guard;
-    auto* Instance = NewObject<UGameInstance>(GEngine);
-    Instance->InitializeStandalone(TEXT("DRGHudCheck"));
-    auto* World = Instance->GetWorld();
-    World->InitializeActorsForPlay(FURL());
-    const bool Passed = Exercise(World, BP->GeneratedClass, Mod);
-    Instance->Shutdown();
-    World->DestroyWorld(false);
-    GEngine->DestroyWorldContext(World);
-    World->MarkObjectsPendingKill();
-    return Passed;
+    return DRGChecks::InWorld([&](UWorld* World) { return Exercise(World, BP->GeneratedClass, Mod); });
 }
 }

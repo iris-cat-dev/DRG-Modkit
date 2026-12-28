@@ -1,6 +1,5 @@
 #include "DRGPeerCommandlet.h"
 #include "Common/DRGGraph.h"
-#include "ModHub/DRGHub.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LatentActionManager.h"
 #include "Engine/World.h"
@@ -17,8 +16,6 @@ DEFINE_LOG_CATEGORY_STATIC(LogDRGPeer, Log, All);
 namespace DRGPeer
 {
 using namespace DRGModkit;
-using DRGHub::ReadField;
-using DRGHub::WriteField;
 using Strings = UKismetStringLibrary;
 
 constexpr int32 PacketCount = 8;
@@ -52,12 +49,12 @@ static Pin Append(Flow& G, Value A, Value B)
 
 static Pin History(Flow& G)
 {
-    return ReadField(G, G.Get("PeerRecord"), "PeerPackets");
+    return G.Read(G.Get("PeerRecord"), "PeerPackets");
 }
 
 static void RecordPacket(Flow& G)
 {
-    WriteField(G, G.Get("PeerRecord"), "PeerPackets", Append(G, History(G), G.Get("PeerPacket")));
+    G.Write(G.Get("PeerRecord"), "PeerPackets", Append(G, History(G), G.Get("PeerPacket")));
     G.Set("PeerSamples", G.Op("Add_IntInt", G.Get("PeerSamples"), 1));
 }
 
@@ -73,7 +70,7 @@ static void Store(Flow& G, const FString& Slot, const TCHAR* Marker)
 static void Publish(Flow& G)
 {
     G.Branch(G.Call(AActor::StaticClass(), "HasAuthority"));
-    WriteField(G, G.Get("PeerRecord"), "PeerSide", "Host");
+    G.Write(G.Get("PeerRecord"), "PeerSide", "Host");
     G.Set("PeerSession", GuidString(G));
     G.Sys("Delay", {{"Duration", 1.f}});
     Pin Again = Port(G.Out->GetOwningNode(), K2::PN_Execute);
@@ -100,7 +97,7 @@ static void Receive(Flow& G)
 {
     // A client-spawned actor also has authority; it must write neither slot.
     G.Branch(G.Not(G.Call(AActor::StaticClass(), "HasAuthority")));
-    WriteField(G, G.Get("PeerRecord"), "PeerSide", "Client");
+    G.Write(G.Get("PeerRecord"), "PeerSide", "Client");
     G.Sys("Delay", {{"Duration", .2f}});
     Pin Again = Port(G.Out->GetOwningNode(), K2::PN_Execute);
     Pin Length = G.Call(Strings::StaticClass(), "Len", {{"S", G.Get("PeerPacket")}});
@@ -138,8 +135,8 @@ static bool BeaconGraph(Flow& G, UClass* RecordClass, const FString& Slot)
     auto Role = [&](FName Getter) {
         return G.Call(Math::StaticClass(), "Conv_ByteToInt", {{"InByte", G.Call(AActor::StaticClass(), Getter)}});
     };
-    WriteField(G, G.Get("PeerRecord"), "PeerLocalRole", Role("GetLocalRole"));
-    WriteField(G, G.Get("PeerRecord"), "PeerRemoteRole", Role("GetRemoteRole"));
+    G.Write(G.Get("PeerRecord"), "PeerLocalRole", Role("GetLocalRole"));
+    G.Write(G.Get("PeerRecord"), "PeerRemoteRole", Role("GetRemoteRole"));
     Pin Client = G.Branch(G.Sys("IsServer"));
     Publish(G);
     G.Resume(Client);

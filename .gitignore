@@ -26,6 +26,11 @@
 /Content/PeerProbe/InitSpacerig.uasset
 /Content/PeerProbe/BP_PeerBeacon.uasset
 /Content/PeerProbe/SG_PeerRecord.uasset
+/Content/MissionStats/InitCave.uasset
+/Content/MissionStats/InitSpacerig.uasset
+/Content/MissionStats/BP_ReportData.uasset
+/Content/MissionStats/DA_ReportData.uasset
+/Content/MissionStats/WBP_Report.uasset
 /Content/_ModHub/IHubMod.uasset
 /Content/_ModHub/IHubPageWidget.uasset
 /Content/Developers/

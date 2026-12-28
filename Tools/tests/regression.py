@@ -9,7 +9,7 @@ import tempfile
 from core.engine import WORK
 from core.mod import json_text
 from tests import copy_sdk, require
-from tests import acceptance, history, hud, lab, lifecycle, locale_flow, projects, release, settings, trace
+from tests import acceptance, event_index, history, hud, lab, lifecycle, locale_flow, projects, release, report, settings, trace
 from tests.assets import inspect_assets
 from tests.entry import build_entry, switch_entry
 from tests.hub import hub_regression
@@ -41,6 +41,7 @@ def regression():
         try:
             run('doctor')
             run('run', 'SDKBlueprintSmoke', '-nullrhi')
+            event_index.regression(sdk, run)
             media_regression(sdk, run)
             projects.regression(sdk, run)
             data_regression(sdk, run)
@@ -58,6 +59,7 @@ def regression():
             probe_regression(sdk, run)
             lifecycle.regression(sdk, run)
             hud.regression(sdk, run)
+            report.regression(sdk, run)
             settings.regression(sdk, run)
             locale_flow.regression(sdk, run)
             trace.regression(sdk, run)
