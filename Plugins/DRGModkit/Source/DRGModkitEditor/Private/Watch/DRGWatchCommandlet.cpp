@@ -3,7 +3,6 @@
 #include "Components/ActorComponent.h"
 #include "FindInBlueprintManager.h"
 #include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
 #include "Serialization/JsonSerializer.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogDRGWatch, Log, All);
@@ -117,7 +116,7 @@ static bool ReadSource(const TSharedPtr<FJsonObject>& Object, Recipe& Mod, bool&
 
 static bool ReadRecipe(const FString& Id, const FString& Entry, TArray<Recipe>& Sources)
 {
-    const FString File = FPaths::ProjectDir() / TEXT("Mods") / (Id + TEXT(".json"));
+    const FString File = RecipePath(Id);
     FString Source, Kind, Scene;
     TSharedPtr<FJsonObject> Object;
     if (!FFileHelper::LoadFileToString(Source, *File) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source), Object) ||

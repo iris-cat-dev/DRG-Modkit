@@ -65,7 +65,7 @@ def layout(data):
 
 def _watch(name):
     from core.engine import LIGHT, ROOT, SDK
-    from core.mod import Mod, check_id
+    from core.mod import EXAMPLE_MODS, Mod, check_id
     if not LIGHT or name == ROOT.name:
         return Mod(name)
     # --watch explicitly imports a recipe; never change the target for writes.
@@ -77,7 +77,7 @@ def _watch(name):
     if (sibling / 'Project.json').is_file():
         path = safe_file(recipe_path(sibling, marker(sibling, name)), sibling)
     else:
-        path = safe_file(SDK / 'Mods' / (name + '.json'), SDK)
+        path = safe_file(SDK / EXAMPLE_MODS / (name + '.json'), SDK)
     return Mod(name, path=path)
 
 

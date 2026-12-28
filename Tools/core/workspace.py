@@ -5,7 +5,7 @@ import shutil
 
 from core.context import plain
 from core.engine import CACHE, CONTENT, NATIVE, ROOT, SDK, UE_ROOT, lock_file, read_json
-from core.mod import MEDIA, json_text, sha256
+from core.mod import EXAMPLE_MODS, MEDIA, json_text, sha256
 from packaging.handoff import require_template, safe_file, ue_files
 
 
@@ -51,8 +51,9 @@ def _mount(source):
 
 @contextmanager
 def _recipe():
-    # Existing UE commandlets read Mods/<ID>.json relative to FPaths::ProjectDir.
-    folder = UE_ROOT / 'Mods'
+    # A shared UE workspace has no Project.json. Expose only this author's recipe.
+    folder = UE_ROOT / EXAMPLE_MODS
+    plain(folder.parent).mkdir(exist_ok=True)
     folder.mkdir()
     file = folder / (ROOT.name + '.json')
     try:

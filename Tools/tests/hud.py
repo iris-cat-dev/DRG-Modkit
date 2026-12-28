@@ -7,7 +7,7 @@ from tests import require
 def regression(sdk, run):
     run('new-hud', 'QABadHud', '--scale', 'nan', reject=True)
     run('new-hud', 'QABadHud', '--avoid', '0.8', reject=True)
-    require(not (sdk / 'Mods/QABadHud.json').exists(), '错误的 HUD 配方不应写入清单')
+    require(not (sdk / 'Examples/Mods/QABadHud.json').exists(), '错误的 HUD 配方不应写入清单')
     run('new-hud', 'QAHud', '--style', 'native', '--title', '矿工状态', '--scale', '1.2',
         '--row', '计时缩放', '/Script/Engine.Pawn', 'CustomTimeDilation',
         '--row', '生命值', '/Script/FSD.HealthComponentBase', 'GetHealth')
@@ -15,7 +15,7 @@ def regression(sdk, run):
     run('verify', 'QAHud')
     entry = sdk / 'Content/QAHud/InitCave.uasset'
     original = sha256(entry)
-    recipe = sdk / 'Mods/QAHud.json'
+    recipe = sdk / 'Examples/Mods/QAHud.json'
     data = read_json(recipe)
     data['anchor'] = 'left'
     recipe.write_text(json_text(data), encoding='utf-8')

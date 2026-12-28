@@ -8,7 +8,7 @@ from tests import require
 
 def regression(sdk, run):
     name = 'QALocale'
-    recipe = sdk / 'Mods/QALocale.json'
+    recipe = sdk / 'Examples/Mods/QALocale.json'
     table = sdk / 'locale.csv'
     export = sdk / 'translated.csv'
     columns = ['Key', 'en', 'zh-CN', 'ja']

@@ -6,8 +6,10 @@ from pathlib import Path
 import re
 import tempfile
 
+from core.context import RECORD
 from core.engine import CONTENT, DIST, LIGHT, ROOT, SDK, WORK, commandlet, read_json
 
+EXAMPLE_MODS = 'Examples/Mods'
 ENTRIES = ('InitCave', 'InitSpacerig')
 HUB_ASSETS = ('SG_Preferences', 'BP_HubBridge', 'WBP_HubSettings')
 HUB_DECLARATIONS = ('_ModHub/IHubMod', '_ModHub/IHubPageWidget')
@@ -54,14 +56,16 @@ def manifest_path(name):
         if name != ROOT.name:
             raise ValueError('轻量工程只能操作自己的 Mod：' + ROOT.name)
         return ROOT / 'Mod.json'
-    return ROOT / 'Mods' / (name + '.json')
+    # Standalone author projects keep their own recipe separate from the bundled examples.
+    folder = 'Mods' if RECORD and name == RECORD['id'] else EXAMPLE_MODS
+    return ROOT / folder / (name + '.json')
 
 
 def write_recipe(name, recipe, pak=None, target_pak=None):
     path = manifest_path(name)
     if path.exists() or (CONTENT / name).exists() or (DIST / (name + '.pak')).exists():
         raise ValueError('该 ID 已有清单、资产或发布包，请换一个：' + name)
-    path.parent.mkdir(exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open('x', encoding='utf-8') as stream:
         stream.write(json_text(recipe))
     flags = (' --pak "{}"'.format(pak) if pak else '') + (' --target-pak "{}"'.format(target_pak) if target_pak else '')

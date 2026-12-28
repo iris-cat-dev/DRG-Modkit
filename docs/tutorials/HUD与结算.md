@@ -69,7 +69,7 @@ OnHit:
 ./modkit.cmd hud-preview RigVitals --width 1280 --height 720
 ```
 
-`new-hud` 只写 `Mods/<ID>.json`。可改 `title` 和 `rows` 后 `generate <ID>` 或 `build <ID>`。省略 `--row` 时默认本地血量和服务器世界时间（不是任务倒计时）。每个 `--row` 对应 `{"label":"生命值","target":"/Script/FSD.HealthComponentBase","member":"GetHealth"}`，顺序即显示顺序，1–8 行。数据源限本机 0 号控制器、其 Pawn、该 Pawn 的首个匹配组件或 GameState 的原生类，成员须为蓝图可读字段或无参纯 getter，支持 bool、普通 byte、int、int64、float；不查任意其他玩家或改写游戏状态。每 0.25 秒重取对象，缺对象折叠整行，合法 `0` 和 `false` 仍显示，全空时隐藏面板。标题、行名是固定文本，不代替多语言表。
+`new-hud` 只写配方（公共 SDK 的 `Examples/Mods/<ID>.json` 或轻量工程的 `Mod.json`）。可改 `title` 和 `rows` 后 `generate <ID>` 或 `build <ID>`。省略 `--row` 时默认本地血量和服务器世界时间（不是任务倒计时）。每个 `--row` 对应 `{"label":"生命值","target":"/Script/FSD.HealthComponentBase","member":"GetHealth"}`，顺序即显示顺序，1–8 行。数据源限本机 0 号控制器、其 Pawn、该 Pawn 的首个匹配组件或 GameState 的原生类，成员须为蓝图可读字段或无参纯 getter，支持 bool、普通 byte、int、int64、float；不查任意其他玩家或改写游戏状态。每 0.25 秒重取对象，缺对象折叠整行，合法 `0` 和 `false` 仍显示，全空时隐藏面板。标题、行名是固定文本，不代替多语言表。
 
 - `native`（默认进洞）：由 `PlayerController.GetHUD → FSDHUD.GetHUDWidget → HUD_Main.AllCameraModes` 取得当前原生画布，**只向该画布添加自己的 `WBP_HudPanel`**，并读取 `GetHUDVisible()` 和 `HG_Objectives.IsGroupVisible()` 共同决定显示。无匹配宿主就等待，不降级到视口；不替换父级、不改原生显隐组、也不向组注册常驻对象。仅在编辑器按需创建 `/Game/UI/MainOnscreenHUD/HUD_Main`（`FSDMainHUDWidget` 子类，`AllCameraModes:CanvasPanel`）和 `/Game/UI/HUDVisibility/HG_Objectives`（`HUDVisibilityGroup`）两份虚拟声明；冲突时拒绝覆盖。自有包只有 `InitCave` 或 `InitSpacerig` 和 `WBP_HudPanel`。升级游戏后请重核下面两个原版资产：`BP_HUD.GetHUDWidget` 返回 `HudWidget`，`HUD_Main_C` 的字段类型、父类和显隐组导入须匹配；声明不保证新版本仍兼容。
 - `overlay`：本机 `AddToViewport`，无原生声明，不依赖洞穴 HUD，不跟随目标组显隐。两种模式均不接收焦点或点击；所有者失效、原生宿主更换或退出时移除自有控件，退出时清定时器。

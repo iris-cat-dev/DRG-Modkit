@@ -9,7 +9,7 @@ import time
 
 from analysis.peer import compare_peer
 from core.engine import CONTENT, commandlet, editor_binary
-from core.mod import json_text, sha256
+from core.mod import EXAMPLE_MODS, json_text, sha256
 from tests import copy_sdk
 
 
@@ -74,7 +74,7 @@ def peer_test(mod):
         sdk = Path(folder)
         copy_sdk(sdk)
         project = sdk / 'FSD.uproject'
-        shutil.copyfile(mod.path, sdk / 'Mods' / (mod.name + '.json'))
+        shutil.copyfile(mod.path, sdk / EXAMPLE_MODS / (mod.name + '.json'))
         assets = {}
         for package in mod.owned:
             src = CONTENT / (package + '.uasset')

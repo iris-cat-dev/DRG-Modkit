@@ -69,7 +69,7 @@ UE 的 `UFunction` 继承自 `UStruct`，其参数和局部属性具有类型、
 
 `IsValid` 只能说明对象有效，不能证明字段布局没变。游戏类布局、平台、参数顺序、字段大小或对齐改变后，都要重新核实两路数据的含义。能读出一个看似合理的数字，不代表它仍然是倒计时。
 
-在轻量工程 `D:\Project\DRG-Projects\EnemyWaveTimer` 根目录运行 PowerShell。`Saved/EWT` 保留为迁移前的原件。重建用 `./modkit.cmd pack`；复核已有 PAK 不需要重新打包：
+在轻量工程 `D:\Project\DRG-Projects\EnemyWaveTimer` 根目录运行 PowerShell。迁移前的 `Saved/EWT` 已移到 SDK 外单独备份，不参与构建。重建用 `./modkit.cmd pack`；复核已有 PAK 不需要重新打包：
 
 ```powershell
 ./modkit.cmd verify

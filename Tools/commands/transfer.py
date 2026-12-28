@@ -96,6 +96,7 @@ def _legacy_sources(previous, extras):
     if not snapshot:
         raise ValueError('缺少独立工程交接指纹，无法识别私改。请恢复原 Project.json 后再迁移。')
     roots = ('Source', 'Plugins', 'Tools', 'Config')
+    # Older format 1 snapshots predate Tools/tests/fixtures. Check the original root file too.
     scripts = ('FSD.uproject', 'BlueprintNativeCalls.csv', 'modkit.cmd', 'Start.cmd')
     prefixes = tuple(root + '/' for root in roots)
     tracked = {key for key in snapshot if key in scripts or (
@@ -254,9 +255,9 @@ def materialize(folder, args, previous, target=None):
     if args.standalone:
         public = {path.relative_to(SDK).as_posix(): safe_file(path, SDK) for path in template_files()
                   if SDK / 'dist' not in path.parents}
-        for rel in public.keys() & files.keys():
-            if not rel.startswith('Mods/'):
-                raise ValueError('业务文件与模板重名：' + rel)
+        conflicts = public.keys() & files.keys()
+        if conflicts:
+            raise ValueError('业务文件与模板重名：' + min(conflicts))
         public.update(files)
         files = public
         if native:

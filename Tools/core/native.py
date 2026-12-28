@@ -10,11 +10,11 @@ from tempfile import NamedTemporaryFile
 from core import engine
 from core.context import VERSION, plain
 from core.mod import json_text, sha256
-from packaging.handoff import SOURCE, safe_file, ue_files
+from packaging.handoff import REFLECTION_FIXTURE, SOURCE, safe_file, ue_files
 
 EDITOR = 'Plugins/DRGModkit'
 DESCRIPTOR = 'DRGModkit.uplugin'
-INPUTS = ('FSD.uproject', 'BlueprintNativeCalls.csv', 'Config', 'Source', 'Plugins')
+INPUTS = ('FSD.uproject', 'Config', 'Source', 'Plugins')
 EXTRA = ('.py', '.csv', '.json', '.md', '.po', '.png', '.wav', '.fbx', '.obj')
 
 
@@ -82,7 +82,7 @@ def _inputs(ue):
     data = {}
     for path in ue_files(binaries=False):
         rel = safe_file(path, engine.SDK).relative_to(engine.SDK)
-        if rel.parts[0] not in INPUTS:
+        if rel.parts[0] not in INPUTS and path != REFLECTION_FIXTURE:
             raise ValueError('非 UE 编译输入：' + str(path))
         data[rel.as_posix()] = path.read_bytes()
     files = {name: hashlib.sha256(value).hexdigest() for name, value in data.items()}
@@ -108,11 +108,15 @@ def _products(folder, files):
 
 def _inventory(folder, state, products):
     # Never use a journal path as a write/delete target. Only match it against
-    # actual entries below the owned trees; Content, Saved and Mods are mounts.
+    # actual entries below the owned trees; mounted inputs and recipes are excluded.
     before, previous = state.get('before', {}), state.get('files', {})
     stop = products | _products(folder, previous) | _products(folder, before)
     current, generated = {}, set()
-    for root in INPUTS + ('Binaries', 'Intermediate'):
+    roots = INPUTS + ('Tools', 'Binaries', 'Intermediate')
+    # Retire the former fixture only if this workspace recorded it and its hash still matches.
+    if REFLECTION_FIXTURE.name in previous or REFLECTION_FIXTURE.name in before:
+        roots += (REFLECTION_FIXTURE.name,)
+    for root in roots:
         if not plain(folder / root).exists():
             continue
         for path in _walk(folder / root, stop):

@@ -14,7 +14,6 @@
 #include "Kismet/KismetTextLibrary.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
-#include "Misc/Paths.h"
 #include "Serialization/JsonSerializer.h"
 #include "WidgetBlueprint.h"
 
@@ -29,7 +28,7 @@ static bool ReadRecipe(const FString& Id, Recipe& Mod)
     if (Id.IsEmpty() || Id.Len() > 40 || !FChar::IsAlpha(Id[0])) return false;
     for (TCHAR C : Id) if (!FChar::IsAlnum(C) && C != '_') return false;
     FString Source;
-    if (!FFileHelper::LoadFileToString(Source, *(FPaths::ProjectDir() / TEXT("Mods") / (Id + TEXT(".json"))))) return false;
+    if (!FFileHelper::LoadFileToString(Source, *RecipePath(Id))) return false;
     auto Reader = TJsonReaderFactory<>::Create(Source);
     TSharedPtr<FJsonObject> Json;
     FString Namespace, Preview;

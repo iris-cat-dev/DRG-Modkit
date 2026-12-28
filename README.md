@@ -43,16 +43,16 @@ Set-Location ../DRG-Projects/RescueNote
 | 多事件与换图 | `new-trace`、`trace-report`、`lifecycle-check` | [多来源时间线](docs/tutorials/技能与多人.md)与[退场检查](docs/reference/编辑器分析.md)，不是实机结论 |
 | 业务验证 | `acceptance-plan`、`lab-create`、`acceptance-collect` | [分层验收](docs/reference/自动化测试.md)与 [MintCat 隔离场次](docs/reference/MintCat-CLI.md) |
 | 版本维护 | `mod-history`、`pak-diff`、`release-prepare`、`release-check` | [历史对照](docs/reference/资产分析.md)与[本地发布、备份和恢复](docs/guides/打包.md)，不自动上传 |
-| [Mods/HelloMiner.json](Mods/HelloMiner.json) | `./modkit.cmd build HelloMiner` | 普通空间站问候，见[蓝图生成](docs/guides/蓝图生成.md) |
-| [Mods/HubMiner.json](Mods/HubMiner.json) | `./modkit.cmd build HubMiner` | 带可选[社区 Mod Hub 设置页](docs/guides/ModHub.md)的问候。宿主另装，无宿主按默认值运行；试玩前先停用 HelloMiner |
+| [Examples/Mods/HelloMiner.json](Examples/Mods/HelloMiner.json) | `./modkit.cmd build HelloMiner` | 普通空间站问候，见[蓝图生成](docs/guides/蓝图生成.md) |
+| [Examples/Mods/HubMiner.json](Examples/Mods/HubMiner.json) | `./modkit.cmd build HubMiner` | 带可选[社区 Mod Hub 设置页](docs/guides/ModHub.md)的问候。宿主另装，无宿主按默认值运行；试玩前先停用 HelloMiner |
 | 已 Cook 的本地资产 | `./modkit.cmd patch-fields /Game/WeaponsNTools/SupplyPod/ITM_SupplyDrop` | [改数值](docs/guides/打包.md#修改已-cook-的数值)或[换硬引用](docs/guides/打包.md#替换原版资产硬引用)，固定源指纹，重打并回读 |
 | DataTable | `./modkit.cmd table-export /Game/GameElements/Schematics/DT_SchematicPricingTable --out prices.csv` | [按行名和列路径批改](docs/guides/打包.md#datatable-批量编辑)，填 `after` 后 `new-table` |
 | 自有 WAV、静态 FBX / OBJ | `./modkit.cmd new-media MyAssets --audio shot.wav --model mag.obj` | [导入音效与静态模型](docs/guides/打包.md#导入音效与静态模型)，可单独导入，`build MyAssets` 生成资源包 |
-| [Mods/HealthWatch.json](Mods/HealthWatch.json) | `./modkit.cmd build HealthWatch` | [只读 HUD](docs/guides/蓝图生成.md#运行时观测) 观察本地生命和事件次数；`watch-preview HealthWatch` 只渲染 SDK 预览 |
-| [Mods/DamageTrace.json](Mods/DamageTrace.json) | `./modkit.cmd build DamageTrace` | [逐事件采集](docs/guides/蓝图生成.md#逐事件采集)目标、瞬时读数和参数，用 `event-read` 读出 JSON |
-| [Mods/PeerProbe.json](Mods/PeerProbe.json) | `./modkit.cmd build PeerProbe` 后 `./modkit.cmd peer-test PeerProbe` | [双端验证](docs/reference/自动化测试.md#双端复制验证)：两个隔离 UE 进程测试迟加入，`peer-check` 另核两端记录 |
+| [Examples/Mods/HealthWatch.json](Examples/Mods/HealthWatch.json) | `./modkit.cmd build HealthWatch` | [只读 HUD](docs/guides/蓝图生成.md#运行时观测) 观察本地生命和事件次数；`watch-preview HealthWatch` 只渲染 SDK 预览 |
+| [Examples/Mods/DamageTrace.json](Examples/Mods/DamageTrace.json) | `./modkit.cmd build DamageTrace` | [逐事件采集](docs/guides/蓝图生成.md#逐事件采集)目标、瞬时读数和参数，用 `event-read` 读出 JSON |
+| [Examples/Mods/PeerProbe.json](Examples/Mods/PeerProbe.json) | `./modkit.cmd build PeerProbe` 后 `./modkit.cmd peer-test PeerProbe` | [双端验证](docs/reference/自动化测试.md#双端复制验证)：两个隔离 UE 进程测试迟加入，`peer-check` 另核两端记录 |
 | [Examples/Virtual.json](Examples/Virtual.json) | `./modkit.cmd virtual Examples/Virtual.json` | 本地[虚拟声明](docs/guides/虚拟资产.md)，不是可构建的 Mod，不随 PAK 发布 |
 
-`Mods/` 放可运行的构建配方。要做自己的 Mod，见[新建进洞提醒](docs/getting-started/快速开始.md#换成自己的进洞提醒)；手改蓝图前先按[打包手册](docs/guides/打包.md)切到 `manual`。
+`Examples/Mods/` 放公共 SDK 的示例配方。自己的 Mod 用[独立轻量工程](docs/getting-started/快速开始.md#按-mod-建独立工程)，编辑工程内的 `Mod.json`；手改蓝图前先按[打包手册](docs/guides/打包.md)切到 `manual`。
 
 工程提供 FSD 反射声明与编辑器插件，不是游戏源码，也不能独立运行 DRG。武器、怪物、联机等玩法需另行实现；[自动回归](docs/reference/自动化测试.md)和 `verify` 不能替代游戏实测。项目按 [MIT](LICENSE) 许可提供，[随附工具](docs/reference/资产分析.md#3-工具来源)受各自授权约束。搜索、下载、封包和隔离部署见 [MintCat 手册](docs/reference/MintCat-CLI.md)。

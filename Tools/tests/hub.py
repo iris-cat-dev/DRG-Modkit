@@ -8,7 +8,7 @@ def hub_regression(sdk, run):
     run('new', 'mOdHuB', reject=True)
     run('new', 'QAHub', '--modhub', '--title', '  ', reject=True)
     run('new', 'QAHub', '--modhub', '--title', '设置测试', '--author', 'QA', '--version', '2.1.0')
-    recipe = sdk / 'Mods/QAHub.json'
+    recipe = sdk / 'Examples/Mods/QAHub.json'
     cfg = read_json(recipe)
     run('build', 'QAHub')
     run('verify', 'QAHub')

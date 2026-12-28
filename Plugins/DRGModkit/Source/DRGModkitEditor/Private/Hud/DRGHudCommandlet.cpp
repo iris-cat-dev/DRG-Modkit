@@ -79,7 +79,7 @@ static bool Parse(Recipe& Mod, const FString& Entry)
     FString Source, Kind, Scene, Style, Anchor;
     TSharedPtr<FJsonObject> Object;
     const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
-    const FString File = FPaths::ProjectDir() / TEXT("Mods") / (Mod.Id + TEXT(".json"));
+    const FString File = RecipePath(Mod.Id);
     auto String = [&](const TCHAR* Key, FString& Out)
     {
         return Object->HasTypedField<EJson::String>(Key) && Object->TryGetStringField(Key, Out);

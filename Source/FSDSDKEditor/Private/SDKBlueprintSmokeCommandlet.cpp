@@ -28,7 +28,7 @@ USDKBlueprintSmokeCommandlet::USDKBlueprintSmokeCommandlet() {
 
 int32 USDKBlueprintSmokeCommandlet::Main(const FString& Params) {
     FString InventoryText;
-    if (!FFileHelper::LoadFileToString(InventoryText, *(FPaths::ProjectDir() / TEXT("BlueprintNativeCalls.csv")))) {
+    if (!FFileHelper::LoadFileToString(InventoryText, *(FPaths::ProjectDir() / TEXT("Tools/tests/fixtures/BlueprintNativeCalls.csv")))) {
         UE_LOG(LogTemp, Error, TEXT("SDK_SMOKE: Native declaration inventory cannot be read"));
         return 1;
     }

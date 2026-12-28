@@ -26,6 +26,7 @@ using System = UKismetSystemLibrary;
 using Game = UGameplayStatics;
 
 UClass* FSD(const TCHAR* Name);
+FString RecipePath(const FString& Id);
 // Use full package names (/Game/<mod>/<asset>), not object paths or filenames.
 bool CanCreatePackage(const FString& Path);
 bool CompileBlueprint(UBlueprint* BP);

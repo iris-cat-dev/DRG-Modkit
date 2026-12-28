@@ -12,7 +12,7 @@
 
 ## 按任务读取技能
 
-直接选与当前任务相关的技能，不逐项走表。`./modkit.cmd skills` 列目录，`./modkit.cmd skills drg-test` 输出单篇。开发 Mod 时先查 `project-list`、轻量工程的 `Mod.json` 或完整工程的 `Mods/*.json`；命令用法见[开发手册](docs/README.md)。
+直接选与当前任务相关的技能，不逐项走表。`./modkit.cmd skills` 列目录，`./modkit.cmd skills drg-test` 输出单篇。开发 Mod 时先查 `project-list`，区分轻量工程 `Mod.json`、独立完整工程 `Mods/<ID>.json` 和公共 SDK 示例 `Examples/Mods/<ID>.json`；命令用法见[开发手册](docs/README.md)。
 
 | 阶段 | 任务与技能 |
 |---|---|
@@ -29,7 +29,7 @@
 - `Tools/modkit.py` 负责命令解析与调度。`Tools/commands/` 放检索、Wiki 和编辑器操作，`Tools/core/` 管工程路径、UE、清单和 PAK 约定，`Tools/analysis/` 管资产与接口分析，`Tools/packaging/` 管构建、验包和交接。
 - 长期业务开发用 `project-new ID --empty` 或 `--from-current`，默认轻量工程。在业务目录用 `build`、`verify`、`editor`，业务 C++ 放 `Source/DRGModkitEditor`，不手改共享工作区。旧工程迁移用 `project-migrate ID --root 新工程集`，保留原件。`export` 交接业务源码，`--standalone` 携带 SDK，`handoff` 只交接公共模板。历史版本与变更用 `mod-history`、`pak-diff`。发布先做 `release-check --preflight`，不把本地归档或公开 JSON 比对当作线上发布。
 - 编辑器实现位于 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/`。共用建图工具放 `Common/`，普通入口放 `Blueprint/`，社区设置页放 `ModHub/`，只读观测与事件采集放 `Watch/`，双端探针放 `Peer/`，自有音效和静态模型导入放 `Media/`，检查与虚拟声明分别放 `Inspect/`、`Virtual/`。
-- 原生面板、本地化、退场验证分别在 `Private/Hud`、`Private/Locale`、`Private/Lifecycle`。新增公共源码、文档或脚本同步维护 `Tools/packaging/Template.json` 与 `Tools/tests/` 中的隔离回归；确认公共编辑器不含业务代码后执行 `compile --template` 登记指纹。`Mods/` 放可构建的清单，`Examples/` 放独立练习输入。
+- 原生面板、本地化、退场验证分别在 `Private/Hud`、`Private/Locale`、`Private/Lifecycle`。新增公共源码、文档或脚本同步维护 `Tools/packaging/Template.json` 与 `Tools/tests/` 中的隔离回归；确认公共编辑器不含业务代码后执行 `compile --template` 登记指纹。`Examples/Mods/` 放可构建的示例配方，`Examples/Virtual.json` 是声明练习输入，`Tools/tests/fixtures/` 放测试数据。
 
 ## 开发约束
 

@@ -16,7 +16,7 @@ def build_entry(sdk, run):
 
 
 def switch_entry(sdk, run, pak, original):
-    recipe = sdk / 'Mods/QAEntry.json'
+    recipe = sdk / 'Examples/Mods/QAEntry.json'
     cfg = read_json(recipe)
     cfg.update(entry='InitSpacerig', message='Station 02')
     recipe.write_text(json_text(cfg), encoding='utf-8')

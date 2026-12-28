@@ -63,7 +63,7 @@ def regression(sdk, run):
     rerun = ('acceptance-report', 'QAHits', folder.name)
     run(*rerun)
     slot = work / 'WatchEvents.sav'
-    mod = SimpleNamespace(name='QAHits', generator='watch', data=read_json(sdk / 'Mods/QAHits.json'))
+    mod = SimpleNamespace(name='QAHits', generator='watch', data=read_json(sdk / 'Examples/Mods/QAHits.json'))
     _reject(_slot, mod, plan, slot, True)
     _boundaries(plan)
     stamp = slot.stat()

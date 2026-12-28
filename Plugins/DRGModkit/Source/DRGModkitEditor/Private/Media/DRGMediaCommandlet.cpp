@@ -97,7 +97,7 @@ struct Recipe
 static bool ReadRecipe(const FString& Id, Recipe& Out)
 {
     const FString Project = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
-    const FString File = Project / TEXT("Mods") / (Id + TEXT(".json"));
+    const FString File = DRGModkit::RecipePath(Id);
     FString Source, Generator;
     TSharedPtr<FJsonObject> Json;
     if (!FFileHelper::LoadFileToString(Source, *File) ||
@@ -325,7 +325,7 @@ int32 UDRGMediaCommandlet::Main(const FString& Params)
     Recipe Config;
     if (!FParse::Value(*Params, TEXT("ModId="), Id) || !ValidId(Id) || !ReadRecipe(Id, Config))
     {
-        UE_LOG(LogDRGMedia, Error, TEXT("Expected -ModId=<id> and Mods/%s.json with generator=media and audio (.wav) and/or model (.fbx/.obj) source files"), *Id);
+        UE_LOG(LogDRGMedia, Error, TEXT("Expected -ModId=<id> and a media recipe for %s with audio (.wav) and/or model (.fbx/.obj) source files"), *Id);
         return 1;
     }
     FFindInBlueprintSearchManager::Get();

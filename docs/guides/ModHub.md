@@ -61,7 +61,7 @@ if ($LASTEXITCODE) { throw '请先核对来源、版本和接口' }
 - `DRGHubPage.cpp`：`OnInitialized` 查本地入口，读当前值并绑定一次。选项先留在 UI，应用或重置时写新对象，保存成功才替换 `Preferences` 并调用 `ApplyPreferences`；失败保留原值并显示原因。设置页本身不 `AddToViewport`。示例的问候横幅是另一个不挡输入的控件。
 - `SG_Preferences` 保存 `ShowGreeting`、`Alpha`、`Palette` 和 `ReplayChord`。使用 `DRGModkit_<ID>_v1` 本地 SaveGame 槽，UserIndex 0，不写入矿工进度。禁用宿主时忽略旧偏好、不删除它。相容升级保留 ID、存档类路径和字段；不兼容变更用新槽，确认旧类型再转换，先验证新档再考虑清理旧档。`--version` 是展示版本，不触发自动迁移。
 
-新增业务字段时，给出默认值和约束，修改 SaveGame、读取控件、提交处理和实际消费点，再补保存/重载/边界验证。**自有业务不是问候本身**：例如提示距离在触发判断处读取设置；伤害或刷怪等改为房主校验和复制，不能让客机 SaveGame 决定全队数值。改 C++ 后 `compile` 再 `build`。手改蓝图前，先把已生成的 `Mods/RigNote.json` 换成如下 manual 清单；保留自己真实 ID 和入口，不要把 `hub` 字段复制给 manual：
+新增业务字段时，给出默认值和约束，修改 SaveGame、读取控件、提交处理和实际消费点，再补保存/重载/边界验证。**自有业务不是问候本身**：例如提示距离在触发判断处读取设置；伤害或刷怪等改为房主校验和复制，不能让客机 SaveGame 决定全队数值。改 C++ 后 `compile` 再 `build`。手改蓝图前，先把已生成的 `Examples/Mods/RigNote.json`（轻量工程为 `Mod.json`）换成如下 manual 清单；保留自己真实 ID 和入口，不要把 `hub` 字段复制给 manual：
 
 ```json
 {

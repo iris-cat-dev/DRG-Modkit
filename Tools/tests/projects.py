@@ -64,6 +64,8 @@ def regression(sdk, run):
         archive.extractall(sdk.parent / 'Full')
     full = sdk.parent / 'Full/QAMedia'
     run('--project', str(full), 'project-doctor', '--frozen')
+    # A standalone build must read its own Mods recipe, not the SDK's examples.
+    run('--project', str(full), 'generate')
     custom = 'Source/DRGModkitEditor/Private/QASource.cpp'
     source = full / 'Plugins/DRGModkit' / custom
     source.write_text('int QAMediaCounter = 42;', encoding='ascii')
@@ -74,9 +76,6 @@ def regression(sdk, run):
     # A custom verifier may need a saved draft that the PAK must not ship.
     (full / 'Mods/QAMedia.json').write_text(json_text({'generator': 'manual', 'assets': ['SM_Model']}), encoding='utf-8')
     assets = full / 'Content/QAMedia'
-    assets.mkdir()
-    for name in ('SM_Model.uasset', 'SW_Audio.uasset'):
-        (assets / name).write_bytes((manual.parent / name).read_bytes())
     migrated = sdk.parent / 'Migrated'
     run('--project', str(full), 'project-migrate', '--root', str(migrated))
     author = migrated / 'QAMedia'

@@ -12,6 +12,7 @@ from packaging.pack import verify
 PUBLIC = TOOLS / 'packaging/Template.json'
 EDITOR = SDK / 'Plugins/DRGModkit'
 SEAL = TOOLS / 'packaging/Editor.sha256'
+REFLECTION_FIXTURE = TOOLS / 'tests/fixtures/BlueprintNativeCalls.csv'
 LOCAL = re.compile(rb'(?m)^[ \t]*<!-- modkit:local -->[ \t]*\r?$')
 SOURCE = ('.cs', '.cpp', '.h', '.inl')
 
@@ -75,10 +76,8 @@ def require_template():
 def template_files():
     for name in ('README.md', 'AGENTS.md', 'CLAUDE.md', 'LICENSE', '.gitignore',
                  'modkit.cmd', 'Start.cmd', 'Content/.gitkeep',
-                 'Mods/HelloMiner.json', 'dist/HelloMiner.pak', 'dist/HelloMiner.manifest.json',
-                 'Mods/HubMiner.json', 'dist/HubMiner.pak', 'dist/HubMiner.manifest.json',
-                 'Mods/HealthWatch.json', 'Mods/PeerProbe.json', 'Mods/DamageTrace.json',
-                 'Examples/Virtual.json'):
+                 'dist/HelloMiner.pak', 'dist/HelloMiner.manifest.json',
+                 'dist/HubMiner.pak', 'dist/HubMiner.manifest.json'):
         yield SDK / name
     yield REPAK
     yield REPAK.with_name('LICENSE-MIT')
@@ -101,7 +100,7 @@ def source_files(folder):
 
 
 def ue_files(source=True, binaries=True):
-    yield SDK / 'BlueprintNativeCalls.csv'
+    yield REFLECTION_FIXTURE
     for name in ('Editor', 'Engine', 'Game', 'GameUserSettings', 'GameplayTags', 'Input'):
         yield SDK / ('Config/Default' + name + '.ini')
     yield from module_files(read_json(PUBLIC), source, binaries)

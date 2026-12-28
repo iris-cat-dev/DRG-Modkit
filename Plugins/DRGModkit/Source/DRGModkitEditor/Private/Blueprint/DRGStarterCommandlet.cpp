@@ -16,7 +16,6 @@
 #include "FindInBlueprintManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
-#include "Misc/Paths.h"
 #include "Serialization/JsonSerializer.h"
 #include "WidgetBlueprint.h"
 
@@ -42,7 +41,7 @@ static bool IsModId(const FString& Id)
 
 static bool ReadRecipe(const FString& Id, FString& Message, DRGHub::Recipe* Hub)
 {
-    const FString File = FPaths::ProjectDir() / TEXT("Mods") / (Id + TEXT(".json"));
+    const FString File = RecipePath(Id);
     FString Source;
     if (!FFileHelper::LoadFileToString(Source, *File))
     {

@@ -8,6 +8,7 @@
 #include "K2Node_Self.h"
 #include "K2Node_SpawnActorFromClass.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "UObject/Package.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogDRGGraph, Log, All);
@@ -17,6 +18,14 @@ namespace DRGModkit
 UClass* FSD(const TCHAR* Name)
 {
     return FindObjectChecked<UClass>(nullptr, *(FString(TEXT("/Script/FSD.")) + Name));
+}
+
+FString RecipePath(const FString& Id)
+{
+    // Only standalone author projects have a Project.json beside FSD.uproject.
+    const FString Root = FPaths::ProjectDir();
+    const TCHAR* Folder = FPaths::FileExists(Root / TEXT("Project.json")) ? TEXT("Mods") : TEXT("Examples/Mods");
+    return Root / Folder / (Id + TEXT(".json"));
 }
 
 bool CanCreatePackage(const FString& Path)

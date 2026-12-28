@@ -43,7 +43,7 @@ def data_regression(sdk, run):
         "-script=import runpy,unreal;runpy.run_path(unreal.Paths.project_dir()+'Tools/tests/ue_data.py')")
     recipe = {'generator': 'manual', 'assets': ['DT_Prices', 'Resistance', 'Original'],
               'declarations': ['QAMedia/SW_Audio']}
-    (sdk / 'Mods/QAData.json').write_text(json_text(recipe), encoding='utf-8')
+    (sdk / 'Examples/Mods/QAData.json').write_text(json_text(recipe), encoding='utf-8')
     run('pack', 'QAData')
     source = ('--pak', 'dist/QAData.pak')
     table = '/Game/QAData/DT_Prices'

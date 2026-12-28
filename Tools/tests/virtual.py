@@ -21,7 +21,7 @@ def virtual_regression(sdk, run, pak, original):
             not any(n.get('function') == 'AddToViewport' for g in bp['graphs'] for n in g['nodes']),
             '从 PAK 推导的蓝图声明必须保留直接父类，不复制行为')
 
-    recipe = sdk / 'Mods/QAEntry.json'
+    recipe = sdk / 'Examples/Mods/QAEntry.json'
     cfg = {'generator': 'manual', 'assets': ['InitSpacerig', 'WBP_Greeting'],
            'imports': {'QAEntry/InitSpacerig': ['QAEntry/WBP_Greeting']},
            'overrides': ['ModkitLab/SC_Demo']}

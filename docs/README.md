@@ -33,7 +33,7 @@
 | 搜索、下载、导出第三方 Mod，封包、整合或隔离部署实测 | `skills drg-mintcat` 只显示指引 | [MintCat CLI 分步操作与 PowerShell 示例](reference/MintCat-CLI.md) |
 | 把基础模板交给另一位开发者 | `build HelloMiner`、`build HubMiner`、`handoff` → `dist/DRG-Modkit.zip` | [交接给下一位开发者](getting-started/快速开始.md#交接给下一位开发者) |
 
-`Mods/` 放可构建的 Mod 配方，例如 [HelloMiner](../Mods/HelloMiner.json) 和 [HubMiner](../Mods/HubMiner.json)。[Examples/Virtual.json](../Examples/Virtual.json) 是**虚拟声明输入**，不是第三个 Mod。无游戏文件时可用 `virtual Examples/Virtual.json` 练习，再用 `virtual Examples/Virtual.json --verify` 重载检查；不要把声明发给玩家。
+`Examples/Mods/` 放可构建的示例配方，例如 [HelloMiner](../Examples/Mods/HelloMiner.json) 和 [HubMiner](../Examples/Mods/HubMiner.json)。[Examples/Virtual.json](../Examples/Virtual.json) 是**虚拟声明输入**，不是 Mod 配方。无游戏文件时可用 `virtual Examples/Virtual.json` 练习，再用 `virtual Examples/Virtual.json --verify` 重载检查；不要把声明发给玩家。
 
 ## 查名称与需求
 

@@ -23,7 +23,7 @@ def patch_regression(sdk, run, source, original):
     # The source package still resolves by name; rebuilding against changed bytes must fail.
     run('new-patch', 'QADrift', target, *option, '--set', 'Border_0:Padding.Top=9')
     run('build', 'QADrift', '--pak', str(patched), reject=True)
-    recipe = sdk / 'Mods/QAStyle.json'
+    recipe = sdk / 'Examples/Mods/QAStyle.json'
     cfg = read_json(recipe)
     edits = cfg['patches'][target[6:]]['edits']
     before = sha256(patched)
@@ -43,7 +43,7 @@ def probe_regression(sdk, run):
     run('verify', 'QAWatch')
     content = sdk / 'Content/QAWatch/InitCave.uasset'
     clean = sha256(content)
-    recipe = sdk / 'Mods/QAWatch.json'
+    recipe = sdk / 'Examples/Mods/QAWatch.json'
     cfg = read_json(recipe)
     cfg['member'] = 'K2_DestroyActor'
     recipe.write_text(json_text(cfg), encoding='utf-8')

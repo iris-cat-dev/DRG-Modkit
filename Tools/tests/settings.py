@@ -11,7 +11,7 @@ def regression(sdk, run):
     choice = {'key': 'Anchor', 'type': 'choice', 'label': '位置', 'options': ['顶部', '底部'], 'default': '底部'}
     fields = [toggle, number, text, choice]
     source = sdk / '设置 fields.json'
-    recipe = sdk / 'Mods/QASettings.json'
+    recipe = sdk / 'Examples/Mods/QASettings.json'
     args = ('new', 'QASettings', '--modhub', '--settings', str(source), '--entry', 'InitSpacerig')
     for invalid in ([], [toggle, dict(toggle, key='enabled')], [dict(toggle, default=1)],
                     [dict(number, default=21)], [dict(number, min=20)], [dict(number, max=True)],

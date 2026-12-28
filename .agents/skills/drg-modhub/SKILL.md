@@ -7,7 +7,7 @@ description: mod.io 社区 Mod Hub、H 菜单、嵌入式蓝图设置页、IHubM
 
 按现有菜单入口、适用场景和缺少宿主时的行为设计设置。列出设置名、默认值、范围、触发、是否保存/重置、谁有权改。涉及伤害、刷怪等参考 [drg-net](../drg-net/SKILL.md)，本地存档不能代替房主判定。
 
-参考 [Mod Hub 手册](../../../docs/guides/ModHub.md)与 [HubMiner 清单](../../../Mods/HubMiner.json)。接口检查在 `Tools/analysis/hub.py`，蓝图生成与验证在编辑器模块的 `Private/ModHub/`。
+参考 [Mod Hub 手册](../../../docs/guides/ModHub.md)与 [HubMiner 清单](../../../Examples/Mods/HubMiner.json)。接口检查在 `Tools/analysis/hub.py`，蓝图生成与验证在编辑器模块的 `Private/ModHub/`。
 
 1. 有社区宿主或整合包时用 `./modkit.cmd hub-check --pak $pak` 核验作者、版本、发现调用与四个方法。不是用自制示例当宿主。缺包能离线开发，但不能宣称本机版本兼容。任务需要取包或实测时按 [drg-mintcat](../drg-mintcat/SKILL.md) 处理。
 2. 新项目可用 `./modkit.cmd new MyNotice --modhub --entry InitSpacerig --title "My Notice" --settings fields.json`，然后 `build MyNotice`。检查当前宿主的列表排序与中文字形，部分版本需英文列表入口，页内标签再本地化。已有 starter 编辑 `hub.settings`，已有 manual 先按手册拆分引用；不要重跑 new。配置生成控件和存档，不会代替业务消费端。
