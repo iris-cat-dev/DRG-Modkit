@@ -8,7 +8,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from commands.transfer import MARKER, marker, materialize, media_source, recipe_path
 from core.context import PROJECTS, plain
 from core.engine import DIST, ROOT, SDK, WORK, check_modules, engine_dir, exclusive
-from core.mod import ENTRIES, MEDIA, Mod, json_text, manifest_path, sha256
+from core.mod import ENTRIES, Mod, json_text, manifest_path, sha256, source_fields
 from core.native import sources
 from packaging.handoff import require_template, safe_file
 
@@ -54,9 +54,8 @@ def _doctor(args):
         if mod.generator == 'manual':
             for package in mod.release:
                 safe_file(folder / 'Content' / (package + '.uasset'), folder)
-        if mod.generator == 'media':
-            for kind in MEDIA.keys() & mod.data.keys():
-                media_source(folder, mod.data[kind])
+        for obj, key in source_fields(mod.data):
+            media_source(folder, obj[key])
     for key in ('extra', 'declarations', 'native'):
         for rel in record.get(key, []):
             safe_file(folder / rel, folder)

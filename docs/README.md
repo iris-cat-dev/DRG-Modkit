@@ -15,6 +15,7 @@
 | 检查换图退场及业务证据 | `lifecycle-check ID --strict`、`acceptance-plan`、`acceptance-collect`、`acceptance-report` | [退场静态检查](reference/编辑器分析.md)与[业务验收](reference/自动化测试.md) |
 | 查事件、统计口径与任务报表 | `events 救援`、`new-report MyReport`、`build MissionStats`、`report-check MissionStats`、`report-preview MissionStats` | [游戏事件索引](reference/游戏事件索引.md) · [结算模板](tutorials/HUD与结算.md#6-生成逐人结算报表) |
 | 编排隔离实机与清理 | `lab-create` → `lab-deploy` → `lab-launch` → `lab-capture` → `lab-report` → `lab-clean` | [实验副本、授权和回收](reference/MintCat-CLI.md) |
+| 录制与对照场景 | `lab-scene-check`、`lab-launch ID Run --scenario 场景.json`、`lab-play`、`lab-compare` | [观察器、动作预览与视觉回归](reference/MintCat-CLI.md#场景录像与视觉回归) |
 | 生成原生面板、参数设置和语言包 | `new-hud`、`new ID --modhub --settings fields.json`、`locale-import` / `locale-export` / `locale-check` | [HUD](tutorials/HUD与结算.md) · [设置](guides/ModHub.md) · [语言](tutorials/多语言.md) |
 | 同场多个委托的发生顺序与间隔 | `new-trace`、`trace-read`、`trace-report`、`trace-compare` | [采集和关联](tutorials/技能与多人.md) |
 | 版本准备、mod.io 预检和恢复发布物 | `release-prepare`、`release-check`、`release-archive`、`release-rollback` | [发布流程](guides/打包.md) |
@@ -24,6 +25,7 @@
 | 从已 Cook 的包修改数值而不改原件 | `patch-fields /Game/WeaponsNTools/SupplyPod/ITM_SupplyDrop`、`new-patch`、`build`、`verify` | [基线与整包回读](guides/打包.md#修改已-cook-的数值) |
 | 按行名批改一张或多张 DataTable | `table-export`、`new-table`、`build` | [表格导出与回读](guides/打包.md#datatable-批量编辑) |
 | 导入本地 WAV 与 FBX / OBJ，替换现有资产引用 | `new-media`、`new-patch --replace`、`build --target-pak` | [导入](guides/打包.md#导入音效与静态模型)与[硬引用替换](guides/打包.md#替换原版资产硬引用) |
+| 重定向动作、换装与美术表现 | `anim-inspect`、`anim-retarget`、`new-presentation ID --config Examples/Presentation.json` | [单一表现配方](guides/打包.md#表现配方)，本地素材不在模板内 |
 | 在游戏内看数值和委托次数 | `new-watch`、`build HealthWatch`、`watch-preview HealthWatch` | [运行时观测](guides/蓝图生成.md#运行时观测) |
 | 记录委托参数、时间和来源对象 | `new-watch --event … --capture`、`build DamageTrace`、`event-read` | [逐事件采集](guides/蓝图生成.md#逐事件采集) |
 | 检查复制、迟加入和两端一致性 | `new-peer`、`build PeerProbe`、`peer-test PeerProbe`、`peer-check` | [双端复制验证](reference/自动化测试.md#双端复制验证) |

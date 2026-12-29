@@ -295,9 +295,51 @@ $Key = [guid]::NewGuid().ToString('N')
 ./modkit.cmd lab-report HelloMiner $R
 ```
 
-截图仅用 `PrintWindow` 取匹配前台进程的客户区，不截桌面；独占全屏、黑屏或硬件加速不兼容时改窗口模式，人工复核画面。日志、转储和存档只读本次新建 `User` 与 `Game/FSD/Saved` 下新写的 `.log`、`Crashes`、`.dmp/.mdmp/.wer` 和 `SaveGames` 的 `.sav`。退出自动收集，可用 `--logs-only` 补采迟到的崩溃文件。不要强关等候退出的终端；缺失进程退出记录不会被当作正常退出。程序不发送游戏输入、不更改账号配置、不结束任何其他进程。
+窗口截图仅用 `PrintWindow` 取匹配前台进程的客户区，不截桌面；独占全屏、黑屏或硬件加速不兼容时改窗口模式，人工复核画面。日志、转储和存档只读本次新建 `User` 与 `Game/FSD/Saved` 下新写的 `.log`、`Crashes`、`.dmp/.mdmp/.wer` 和 `SaveGames` 的 `.sav`。退出自动收集，可用 `--logs-only` 补采迟到的崩溃文件。不要强关等候退出的终端；缺失进程退出记录不会被当作正常退出。默认启动和截图不发送输入；仅显式指定的场景可向绑定的游戏窗口投递按键。实验不会接管其他实例。
 
 `Saved/Modkit/Lab/<ID>/<实验 ID>/Report.json` 包含 `pak_sha256`、版本、部署回执、`deployed_files`、角色和场次、进程身份、开始和退出时间、退出码、`evidence`（类型、原位置、相对取证路径、SHA-256、源修改纳秒与 UTC 采集时间）。`lab-report` 复查本地原始记录与文件；`commands.lab.verified_report(ID, run_id)` 还要求已生成报告与登记相符。`deployed`/`launched` 表示历史事实，不是当前在运行或业务通过；空现场、无截图或无日志均不能据此判定通过。记录是本地校验，不是防恶意篡改的签名。目录可能含隐私、存档和第三方内容，不纳入发布包。
+
+### 场景录像与视觉回归
+
+**正式路径**沿用上面的 `lab-create` 和 MintCat 部署、人工授权与审计。任何 Mod 都可在窗口模式用 JSON 配置步骤。把下面的内容保存到自有工程 `Scene.json`。视频需要 PATH 内支持 libx264 的 ffmpeg，也可显式加 `--ffmpeg 路径`，不录时设 `"video":false`。只录游戏图像，不采集桌面或系统音频。
+
+```json
+{
+  "video": {"fps": 15, "crf": 20},
+  "steps": [
+    {"equip": 3}, {"wait": 1}, {"shot": "Idle"},
+    {"key": "R", "hold": 0.15}, {"wait": 0.6}, {"shot": "Inspect"},
+    {"equip": 1}, {"wait": 1}, {"shot": "Restored"}
+  ]
+}
+```
+
+```powershell
+./modkit.cmd lab-scene-check Scene.json
+# 已经 lab-launch，且玩家已在目标场景：另开终端执行
+./modkit.cmd lab-play MyLook Run01 --scenario Scene.json --delay 5
+# 或在一次全新、已部署的场次启动时直接执行，二选一
+./modkit.cmd lab-launch MyLook Run02 --scenario Scene.json --delay 15 --focus
+```
+
+`--delay` 是开场前的秒数；`--focus` 仅在开场尝试激活一次已核实的本次游戏。窗口身份以进程映像、PID、创建时间及 HWND 共同绑定；失焦中止，已按下的键只向原窗口释放。支持 `down`/`up` 配对、`key`、`equip`（1–9 默认数字键）、`fire`（左键按住秒数）、`click`（客户区归一化 `[x,y]`，每轴在 `[0,1)`）、`wait` 秒和命名 `shot`。窗口消息不保证被所有原生输入模式接受，须用截图、状态或业务读数确认动作。
+
+第一次保留截图，人工确认后将基线复制到场景文件旁。把截图步骤改成 `{"shot":"Inspect","baseline":"Approved.png","roi":[450,100,370,100],"tolerance":8,"max_ratio":0.01}`。只接收与截图同尺寸的非交错 RGB/RGBA 8 位 PNG；不缩放。`roi` 是客户区像素 `[左,上,宽,高]`，省略时比全图。任一 RGB 通道绝对误差大于 `tolerance` 即算超差，超差比例大于 `max_ratio` 判失败，默认均为 0。闪烁灯、计时和粒子要分区判断。离线复查用 `./modkit.cmd lab-compare Approved.png Actual.png --out NewDiff --roi 450 100 370 100`，输出新目录下的 `Comparison.json` 和 `Diff.png`。
+
+**单机诊断**是从全新 `lab-create` 副本分出的另一条路径，不在玩家安装或正式部署上加 UE4SS。用可信本地发行目录（含 `dwmapi.dll`、`ue4ss/UE4SS.dll`），只安装本工具的观察器，实验根路径需 ASCII。诊断不申请或替代 MintCat 授权，不支持联机，也不计作 L4–L6。
+
+```powershell
+# 在刚建好且尚未部署的副本执行，示例场景路径相对公共 SDK
+./modkit.cmd lab-diagnostic MyLook Motion01 --ue4ss D:/Tools/UE4SS
+./modkit.cmd lab-launch MyLook Motion01 --scenario Examples/MotionScene.json --delay 15
+./modkit.cmd lab-report MyLook Motion01
+```
+
+- [WindowScene](../../Examples/WindowScene.json)：等启动地图，录窗口、取两帧并正常退场。用于检验采集管线，不判 Mod 功能。窗口模式可用 `--focus`。
+- [MotionScene](../../Examples/MotionScene.json)：在零售启动地图把本包 `A_Motion` 播到当版侦察兵网格，记录 640×640 离屏画面、播放位置和手腕坐标。不发按键、不切图，只支持 `wait`、`shot`、末尾 `probe: quit`；不代表游戏内按键、槽位、装备或联网已验证。
+- [PresentationScene](../../Examples/PresentationScene.json)：用于已能正常进入任务的诊断实例。`await` 等 `state` 包含指定文本，`assert` 单次判断，`probe` 支持 `state`、`init`（在对应地图加载当前入口）、`first_person`、`third_person`、`front_camera` 和末步 `quit`。示例要求侦察兵和 3 号位钩枪，别的装备要改槽位和断言。若 `-nosteam` 停在 Steam 等待页，不要强制跳图、修改登录或接管常用实例。
+
+每次写入 `Evidence/Scene-<ID>/`：场景快照、`Scene.json`、截图、实际采样时间与可选 `Video.mp4`、基线和差异图。`fps` 是采集目标，实际帧率以报告为准。运行中是 `pending_exit`；退出后用 `lab-report` 看 `scenes`：无基线为 `recorded`，所有基线合格为 `matched`，未完成、差异越界、异常退出或检测到崩溃为 `failed`。场景结果不写成业务验收结论。失败后若游戏仍在运行，从本次窗口退出，保留报告。
 
 ### 退出后的回滚与释放空间
 

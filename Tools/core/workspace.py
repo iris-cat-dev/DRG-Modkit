@@ -5,7 +5,7 @@ import shutil
 
 from core.context import plain
 from core.engine import CACHE, CONTENT, NATIVE, ROOT, SDK, UE_ROOT, lock_file, read_json
-from core.mod import EXAMPLE_MODS, MEDIA, json_text, sha256
+from core.mod import EXAMPLE_MODS, json_text, sha256, source_fields
 from packaging.handoff import require_template, safe_file, ue_files
 
 
@@ -61,11 +61,8 @@ def _recipe():
             data = read_json(ROOT / 'Mod.json')
             if not isinstance(data, dict):
                 raise ValueError('Mod.json 必须是配方对象。')
-            if data.get('generator') == 'media':
-                for kind in MEDIA.keys() & data.keys():
-                    if not isinstance(data[kind], str):
-                        raise ValueError('媒体源必须是路径：' + kind)
-                    data[kind] = (ROOT / data[kind]).as_posix()
+            for obj, key in source_fields(data):
+                obj[key] = (ROOT / obj[key]).as_posix()
             file.write_text(json_text(data), encoding='utf-8')
         yield
     finally:

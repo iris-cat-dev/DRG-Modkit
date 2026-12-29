@@ -1,0 +1,26 @@
+{
+  "video": {"fps": 20, "crf": 20},
+  "steps": [
+    {"await": "state", "contains": "playable", "timeout": 60},
+    {"probe": "init"},
+    {"wait": 14},
+    {"equip": 3},
+    {"await": "state", "contains": "item=WPN_GrapplingGun", "timeout": 10},
+    {"wait": 1},
+    {"shot": "FirstPerson"},
+    {"probe": "front_camera"},
+    {"wait": 1},
+    {"shot": "ThirdPerson"},
+    {"key": "R", "hold": 0.15},
+    {"wait": 0.2},
+    {"shot": "Burst"},
+    {"wait": 1.5},
+    {"probe": "state"},
+    {"shot": "Inspect"},
+    {"wait": 1},
+    {"equip": 1},
+    {"wait": 1},
+    {"shot": "Primary"},
+    {"probe": "quit"}
+  ]
+}

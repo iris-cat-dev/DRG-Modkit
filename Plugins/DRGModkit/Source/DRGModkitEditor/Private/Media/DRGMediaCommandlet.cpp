@@ -1,5 +1,5 @@
 #include "DRGMediaCommandlet.h"
-#include "Common/DRGGraph.h"
+#include "Presentation/Presentation.h"
 #include "AssetImportTask.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "EdGraph/EdGraph.h"
@@ -94,15 +94,9 @@ struct Recipe
     WaveInfo Info;
 };
 
-static bool ReadRecipe(const FString& Id, Recipe& Out)
+static bool ReadSources(const TSharedPtr<FJsonObject>& Json, Recipe& Out)
 {
     const FString Project = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
-    const FString File = DRGModkit::RecipePath(Id);
-    FString Source, Generator;
-    TSharedPtr<FJsonObject> Json;
-    if (!FFileHelper::LoadFileToString(Source, *File) ||
-        !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source), Json) || !Json.IsValid() ||
-        !Json->TryGetStringField(TEXT("generator"), Generator) || !Generator.Equals(TEXT("media"), ESearchCase::CaseSensitive)) return false;
     auto ReadPath = [&](const TCHAR* Key, FString& Path)
     {
         if (!Json->HasField(Key)) return true;
@@ -228,14 +222,13 @@ static bool CheckAudio(const WaveInfo& Info, USoundWave* Wave, USoundCue* Cue)
         Wave->Duration > 0.f && FMath::IsNearlyEqual(Wave->Duration, Seconds, 0.5f / Info.Rate);
 }
 
-static bool Generate(const Recipe& Config, const FString& WavePath, const FString& CuePath, const FString& MeshPath)
+static bool Generate(const Recipe& Config, const FString& WavePath, const FString& CuePath, const FString& MeshPath,
+                     UStaticMesh*& Mesh, USoundCue*& Cue)
 {
     using namespace DRGModkit;
     if (!Config.Audio.IsEmpty() && (!CanCreatePackage(WavePath) || !CanCreatePackage(CuePath))) return false;
     if (!Config.Model.IsEmpty() && !CanCreatePackage(MeshPath)) return false;
-    UStaticMesh* Mesh = nullptr;
     USoundWave* Wave = nullptr;
-    USoundCue* Cue = nullptr;
     if (!Config.Model.IsEmpty())
     {
         Mesh = ImportMesh(MeshPath, Config.Model);
@@ -280,12 +273,13 @@ static T* Reload(const FString& Package, FName ExpectedDependency = NAME_None)
     return Valid ? Asset : nullptr;
 }
 
-static bool Verify(const Recipe& Config, const FString& WavePath, const FString& CuePath, const FString& MeshPath)
+static bool Verify(const Recipe& Config, const FString& WavePath, const FString& CuePath, const FString& MeshPath,
+                   UStaticMesh*& Mesh, USoundCue*& Cue)
 {
     if (!Config.Audio.IsEmpty())
     {
         auto* Wave = Reload<USoundWave>(WavePath);
-        auto* Cue = Reload<USoundCue>(CuePath, FName(*WavePath));
+        Cue = Reload<USoundCue>(CuePath, FName(*WavePath));
         if (!Wave || !Cue || !CheckAudio(Config.Info, Wave, Cue)) return false;
         // UE4 keeps the entire source WAV in editor bulk data for mono/stereo PCM.
         TArray<uint8> Source;
@@ -305,7 +299,7 @@ static bool Verify(const Recipe& Config, const FString& WavePath, const FString&
     }
     if (!Config.Model.IsEmpty())
     {
-        auto* Mesh = Reload<UStaticMesh>(MeshPath);
+        Mesh = Reload<UStaticMesh>(MeshPath);
         if (!Mesh || !CheckMesh(Mesh) || !Mesh->AssetImportData) return false;
         const auto& Sources = Mesh->AssetImportData->GetSourceData().SourceFiles;
         if (Sources.Num() != 1 || !Sources[0].FileHash.IsValid() || Sources[0].FileHash != FMD5Hash::HashFile(*Config.Model))
@@ -318,27 +312,34 @@ static bool Verify(const Recipe& Config, const FString& WavePath, const FString&
 }
 }
 
+bool DRGPresentation::ReadRecipe(FRecipe& R, const FString& Params, const TCHAR* Generator)
+{
+    FString Source, Kind;
+    return FParse::Value(*Params, TEXT("ModId="), R.Id) && DRGMedia::ValidId(R.Id) &&
+        FFileHelper::LoadFileToString(Source, *RecipePath(R.Id)) &&
+        FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source), R.Data) && R.Data.IsValid() &&
+        R.Data->TryGetStringField(TEXT("generator"), Kind) && Kind.Equals(Generator, ESearchCase::CaseSensitive);
+}
+
+bool DRGPresentation::Media(FRecipe& R, bool bVerify)
+{
+    DRGMedia::Recipe Config;
+    if (!DRGMedia::ReadSources(R.Data, Config)) return false;
+    const auto Process = bVerify ? DRGMedia::Verify : DRGMedia::Generate;
+    return Process(Config, R.Package(TEXT("SW_Audio")), R.Package(TEXT("SC_Audio")), R.Package(TEXT("SM_Model")),
+                   R.Model, R.Cue);
+}
+
 int32 UDRGMediaCommandlet::Main(const FString& Params)
 {
-    using namespace DRGMedia;
-    FString Id;
-    Recipe Config;
-    if (!FParse::Value(*Params, TEXT("ModId="), Id) || !ValidId(Id) || !ReadRecipe(Id, Config))
-    {
-        UE_LOG(LogDRGMedia, Error, TEXT("Expected -ModId=<id> and a media recipe for %s with audio (.wav) and/or model (.fbx/.obj) source files"), *Id);
-        return 1;
-    }
     FFindInBlueprintSearchManager::Get();
-    const FString Root = TEXT("/Game/") + Id + TEXT("/");
-    const FString Wave = Root + TEXT("SW_Audio");
-    const FString Cue = Root + TEXT("SC_Audio");
-    const FString Mesh = Root + TEXT("SM_Model");
+    DRGPresentation::FRecipe R;
     const bool bVerify = FParse::Param(*Params, TEXT("Verify"));
-    if (!(bVerify ? Verify(Config, Wave, Cue, Mesh) : Generate(Config, Wave, Cue, Mesh)))
+    if (!ReadRecipe(R, Params, TEXT("media")) || !Media(R, bVerify))
     {
-        UE_LOG(LogDRGMedia, Error, TEXT("Media %s failed for %s"), bVerify ? TEXT("verification") : TEXT("generation"), *Id);
+        UE_LOG(LogDRGMedia, Error, TEXT("Media %s failed for %s; expected WAV and/or FBX/OBJ"), bVerify ? TEXT("verification") : TEXT("generation"), *R.Id);
         return 1;
     }
-    UE_LOG(LogDRGMedia, Display, TEXT("%s %s"), bVerify ? TEXT("DRG_MEDIA_OK") : TEXT("DRG_MEDIA_GENERATED"), *Id);
+    UE_LOG(LogDRGMedia, Display, TEXT("%s %s"), bVerify ? TEXT("DRG_MEDIA_OK") : TEXT("DRG_MEDIA_GENERATED"), *R.Id);
     return 0;
 }

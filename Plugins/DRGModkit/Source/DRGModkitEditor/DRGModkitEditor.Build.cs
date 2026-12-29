@@ -9,7 +9,7 @@ public class DRGModkitEditor : ModuleRules
         PrivateDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "Json", "UnrealEd", "AssetRegistry", "AudioEditor",
             "Kismet", "KismetCompiler", "BlueprintGraph", "UMG", "UMGEditor", "Slate", "SlateCore",
-            "RawMesh", "RenderCore", "RHI", "InputCore", "SlateNullRenderer", "SlateRHIRenderer"
+            "RawMesh", "RenderCore", "RHI", "InputCore", "SlateNullRenderer", "SlateRHIRenderer", "ImageWrapper"
         });
     }
 }

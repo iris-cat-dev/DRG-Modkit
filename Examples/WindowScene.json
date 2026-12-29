@@ -1,0 +1,11 @@
+{
+  "video": {"fps": 15, "crf": 20},
+  "steps": [
+    {"await": "state", "contains": "LVL_StartingScreen", "timeout": 30},
+    {"wait": 0.4},
+    {"shot": "Title"},
+    {"wait": 1},
+    {"shot": "End"},
+    {"probe": "quit"}
+  ]
+}

@@ -15,6 +15,7 @@ if __name__ == '__main__':
 from analysis.assets import analyze, catalog
 from analysis.hub import check_hub
 from commands import acceptance, event_index, history, hud, lab, lifecycle, locale, project, release, report, trace
+from commands import presentation, retarget
 from commands.discovery import lookup, skills
 from commands.editor import hub_preview, inspect_asset, references, virtual
 from core.engine import (LIGHT, ROOT, WORK, check_modules, commandlet, compile_editor, doctor,
@@ -38,7 +39,8 @@ def parse():
     commands.add_parser('doctor', help='检查引擎、预编译模块和 repak')
     commands.add_parser('editor', help='独占工作区并打开 UE，退出编辑器后释放').add_argument('id')
     commands.add_parser('project-upgrade', help='显式将轻量工程切换到当前 SDK 版本').add_argument('id')
-    for module in (project, history, lifecycle, acceptance, lab, hud, report, event_index, locale, trace, release):
+    for module in (project, history, lifecycle, acceptance, lab, hud, report, event_index, locale, trace, release,
+                   presentation, retarget):
         module.register(commands)
     commands.add_parser('skills', help='列出或读取 AI 技能').add_argument('name', nargs='?')
     wiki = commands.add_parser('wiki', help='联网查 DRG Wiki 的名称与机制候选，不写入工程')

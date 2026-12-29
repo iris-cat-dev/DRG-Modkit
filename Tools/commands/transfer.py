@@ -4,7 +4,7 @@ from pathlib import Path
 
 from core.context import VERSION, check_version, launcher, plain
 from core.engine import CONTENT, ROOT, SDK, read_json
-from core.mod import MEDIA, Mod, json_text, manifest_path, sha256
+from core.mod import Mod, generated_key, json_text, manifest_path, sha256, source_fields
 from core.native import DESCRIPTOR, EXTRA, sources
 from packaging.handoff import EDITOR, PUBLIC, SOURCE, public_bytes, safe_file, template_files
 
@@ -194,18 +194,17 @@ def _business_files(args, previous, record, files):
         generated = read_json(safe_file(state)) if state.is_file() else {}
         if not isinstance(generated, dict):
             raise ValueError('生成记录无效，无法排除手改资产：' + str(state))
-        for package in mod.owned:
+        for package in mod.release:
             asset = CONTENT / (package + '.uasset')
-            if asset.exists() and sha256(safe_file(asset)) != generated.get(asset.name):
+            if asset.exists() and sha256(safe_file(asset)) != generated.get(generated_key(mod.name, package)):
                 raise ValueError('发现手改或未知来源的资产，先改 manual 再交接：' + package)
-        if mod.generator == 'media':
-            for kind in MEDIA.keys() & recipe.keys():
-                source = media_source(ROOT, recipe[kind])
-                dest = 'Inputs/{}/{}'.format(mod.name, source.name)
-                if dest in files and files[dest] != source:
-                    raise ValueError('媒体源与额外输入重名：' + dest)
-                files[dest] = source
-                recipe[kind] = dest
+        for obj, key in source_fields(recipe):
+            source = media_source(ROOT, obj[key])
+            dest = 'Inputs/{}/{}'.format(mod.name, source.name)
+            if dest in files and files[dest] != source:
+                raise ValueError('媒体源与额外输入重名：' + dest)
+            files[dest] = source
+            obj[key] = dest
     files[recipe_path(Path(), record).as_posix()] = json_text(recipe).encode('utf-8')
     return mod.generator
 

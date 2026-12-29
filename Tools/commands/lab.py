@@ -5,7 +5,7 @@ import subprocess
 import time
 import uuid
 
-from commands import lab_mint, lab_windows
+from commands import lab_mint, lab_probe, lab_scene, lab_windows
 from commands.lab_files import (EXE, check, copy_new, digest, files, fingerprint, identity, locked, now,
                                 relative, safe, stock_files, token, write_json)
 from core.engine import read_json
@@ -28,10 +28,16 @@ def register(commands):
     parser.add_argument('--mintcat', required=True, help='完整发行版 mintcat.exe 路径')
     parser.add_argument('--variant', choices=['steam'], default='steam')
     parser.add_argument('--approval-ref', help='经人工批准的本次 install-approval actionId')
+    parser = command('diagnostic', diagnostic, '仅单机：在新副本登记独立 PAK 和本机 UE4SS，不作正式业务验收')
+    parser.add_argument('--ue4ss', type=Path, required=True, help='可信本地 UE4SS 发行目录，不复制用户 Mods')
     parser = command('launch', launch, '启动并等待本次副本退出；捕获请另开终端')
     parser.add_argument('--role', choices=['solo', 'host', 'client'], default='solo')
     parser.add_argument('--session', help='同局标识，联机必填')
     parser.add_argument('--isolated-account', action='store_true', help='已使用独立测试账号并隔离云同步（联机必填）')
+    parser.add_argument('--scenario', type=Path, help='启动后在本次前台窗口自动录制与执行场景')
+    parser.add_argument('--ffmpeg', type=Path, help='场景录像用 ffmpeg.exe')
+    parser.add_argument('--focus', action='store_true', help='仅开场时激活已核实的本次游戏窗口')
+    parser.add_argument('--delay', type=float, default=18, help='启动后留给游戏初始化和获取焦点的秒数，默认 18')
     parser = command('capture', capture, '收集本次日志、转储、存档及进程前台窗口截图')
     parser.add_argument('--logs-only', action='store_true', help='仅取证据文件，不截图')
     parser.add_argument('--delay', type=int, default=3, help='截图前留给切回游戏的秒数，默认 3')
@@ -42,6 +48,7 @@ def register(commands):
         parser.add_argument('--apply', action='store_true', help='执行列出的移动，不删除目录或覆盖现有文件')
     parser = command('purge', purge, '释放已移出的原版副本，保留审计证据（默认预览）')
     parser.add_argument('--apply', action='store_true', help='不可逆释放；执行后不可 restore')
+    lab_scene.register(commands, command)
 
 
 def create(args):
@@ -96,9 +103,19 @@ def check_game(run, pending=False):
 
 def deploy(args):
     with locked(args.id, args.run_id) as run:
+        check(not run.state.get('scene_probe'), '此副本已安装诊断观察器，请创建新的正式场次。')
         check_game(run, run.state.get('apply_pending'))
         try:
             lab_mint.deploy(run, args)
+        finally:
+            publish(run)
+
+
+def diagnostic(args):
+    with locked(args.id, args.run_id) as run:
+        check_game(run)
+        try:
+            lab_probe.install(run, args)
         finally:
             publish(run)
 
@@ -108,13 +125,22 @@ def launch(args):
     check(args.role == 'solo' or (args.session and args.isolated_account),
           '联机需独立账号并隔离云同步，指定 --session 与 --isolated-account。')
     session = token(args.session or args.run_id)
+    probe = False
+    if args.scenario:
+        check(0 <= args.delay <= 60, '--delay 需要 0–60 秒。')
+        probe = lab_scene.scenario(args.scenario, args.ffmpeg)[4]
     with locked(args.id, args.run_id) as run:
         state = run.state
         check(state['deployed'] and not state['pid'], '需要本次实际部署回执；每次实验只启动一次。')
         check_game(run)
         check(digest(read_json(safe(run.report))) == state['report_digest'], '报告已变化。')
-        lab_mint.audit(run)
-        lab_mint.Mint(run, state['mint']['cli']).check_active()
+        check(not probe or state.get('scene_probe'), '含探针动作的场景需要 lab-diagnostic。')
+        if state.get('scene_probe'):
+            check(args.role == 'solo', '诊断观察器只能在单机副本使用。')
+            lab_probe.audit(run)
+        else:
+            lab_mint.audit(run)
+            lab_mint.Mint(run, state['mint']['cli']).check_active()
         exe = run.game / EXE
         user = run.root / 'User'
         logs = user / 'Logs'
@@ -123,8 +149,13 @@ def launch(args):
                  '-windowed', '-forcelogflush', '-nosplash']
         if args.role == 'solo':
             flags.append('-nosteam')
+        env = None
+        if state.get('scene_probe'):
+            flags.extend(['-sandbox', '-NoMovieStartup', '-unattended', '-MULTIHOME=127.0.0.1',
+                          '-ResX=1280', '-ResY=720', '-WinX=100', '-WinY=80', '-dx11'])
+            env = lab_probe.environment(user)
         state.update(role=args.role, session=session, started_at=now(), started_ns=time.time_ns(), flags=flags)
-        child = subprocess.Popen([str(exe), *flags], cwd=str(exe.parent),
+        child = subprocess.Popen([str(exe), *flags], cwd=str(exe.parent), env=env,
                                  creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
         state['pid'] = child.pid
         try:
@@ -140,6 +171,13 @@ def launch(args):
                   child.pid, args.id, args.run_id), flush=True)
         else:
             print('未核实进程身份，不要继续测试；仅等待原进程退出：', state['launch_error'], flush=True)
+    scene_error = None
+    if state['launched'] and args.scenario:
+        try:
+            lab_scene.play(args)
+        except (Exception, KeyboardInterrupt) as error:
+            scene_error = str(error) or '场景中断'
+            print('场景失败：{}。请从本次游戏窗口退出，仍将记录退出码。'.format(scene_error), flush=True)
     while True:
         try:
             code = child.wait()
@@ -156,12 +194,16 @@ def launch(args):
         publish(run)
         check(state['launched'], state.get('launch_error', '未核实进程身份。'))
         check(code == 0, '游戏异常退出：{}，查看 Report.json 和 Evidence。'.format(code))
+        check(scene_error is None, scene_error)
+
+
+def evidence_item(run, path, kind, source, modified_ns):
+    return dict(kind=kind, source=source, path=path.relative_to(run.root).as_posix(), sha256=sha256(safe(path)),
+                mtime_ns=modified_ns, captured_at=now())
 
 
 def evidence(run, path, kind, source, modified_ns):
-    item = dict(kind=kind, source=source, path=path.relative_to(run.root).as_posix(), sha256=sha256(path),
-                mtime_ns=modified_ns, captured_at=now())
-    run.state['evidence'].append(item)
+    run.state['evidence'].append(evidence_item(run, path, kind, source, modified_ns))
     print(kind, path)
 
 
@@ -224,6 +266,10 @@ def projection(state):
             'role', 'session', 'launched', 'launch_error', 'pid', 'process_created', 'started_at', 'exited_at', 'exit_code',
             'cleaned', 'purged', 'evidence', 'reported_at')
     result = {key: state.get(key) for key in keys}
+    if state.get('scene_probe'):
+        result['scene_probe'] = state['scene_probe']
+    if state.get('scenes'):
+        result['scenes'] = [dict(scene, status=lab_scene.status(scene, state)) for scene in state['scenes']]
     result['jobs'] = {cmd: {'id': op['result']['jobId'], 'state': op.get('status')}
                       for cmd, op in state.get('requests', {}).items() if 'jobId' in op.get('result', {})}
     return result
@@ -246,8 +292,11 @@ def review(run):
     state = run.state
     check(not state.get('moving'), '先完成被中断的清理或还原。')
     if state['deployed']:
-        check(state['receipt'] == state['applied']['receipt'] and state['deployed_files'] == lab_mint.audit(run),
-              '部署证据与原回执不符。')
+        if state.get('scene_probe'):
+            check(state['deployed_files'] == lab_probe.audit(run), '诊断部署证据与原回执不符。')
+        else:
+            check(state['receipt'] == state['applied']['receipt'] and state['deployed_files'] == lab_mint.audit(run),
+                  '部署证据与原回执不符。')
         for name, expected in state['deployed_files'].items():
             path = 'Game/' + name
             check(fingerprint(run.owned(path, state['cleaned'])) == state['owned'][path] and
@@ -276,6 +325,11 @@ def report(args):
     with locked(args.id, args.run_id) as run:
         review(run)
         publish(run)
+        for scene in run.state.get('scenes', []):
+            outcome = lab_scene.status(scene, run.state)
+            print(scene['report'], outcome, '（场景取证，不判定业务验收）')
+        check(all(lab_scene.status(s, run.state) != 'failed' for s in run.state.get('scenes', [])),
+              '存在场景失败、图像差异超限或游戏异常退场，详见 Report.json。')
 
 
 def move(args):

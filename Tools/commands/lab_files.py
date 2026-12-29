@@ -196,18 +196,23 @@ class Run:
 
 
 @contextmanager
-def locked(mod, run_id, create=False):
-    run = Run(mod, run_id)
-    safe(run.index).parent.mkdir(parents=True, exist_ok=True)
-    lock = safe(run.index.with_suffix('.lock'))
+def file_lock(lock, wait=True):
+    safe(lock).parent.mkdir(parents=True, exist_ok=True)
     with lock.open('a+b') as handle:
         if os.name == 'nt':
             import msvcrt
             handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
         else:
             import fcntl
-            fcntl.flock(handle, fcntl.LOCK_EX)
+            fcntl.flock(handle, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+@contextmanager
+def locked(mod, run_id, create=False):
+    run = Run(mod, run_id)
+    with file_lock(run.index.with_suffix('.lock')):
         if create:
             check(not run.index.exists(), '已有同名实验登记。')
             safe(run.root).mkdir(parents=True)

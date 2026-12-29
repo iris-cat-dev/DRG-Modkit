@@ -1,0 +1,25 @@
+{
+  "generator": "presentation",
+  "model": "Inputs/Tool.obj",
+  "audio": "Inputs/Inspect.wav",
+  "animation": {
+    "source": "Inputs/Motion.json",
+    "slot": "DefaultSlot",
+    "rate": 1.0,
+    "blendIn": 0.15,
+    "blendOut": 0.22
+  },
+  "equipment": {
+    "target": "GrapplingHookGun",
+    "first": {"parent": "item", "location": [12, 0, 6]},
+    "third": {"parent": "character", "socket": "Dwarf_ArmRHand", "location": [6, 0, 3]},
+    "preview": {"path": "WeaponsNTools/GrapplingGun/PRW_GrapplingGun"},
+    "icons": {
+      "full": "UI/Art/Icons/Icons_Gear/GearIcon_GrapplingGun_Full",
+      "border": "UI/Art/Icons/Icons_Gear/GearIcon_GrapplingGun_Border"
+    }
+  },
+  "material": {"color": [0.04, 0.83, 1], "emissive": 0.4, "pulse": 0.8, "frequency": 1.1, "displacement": 0.03},
+  "sound": {"trigger": "action", "volume": 0.6, "pitchByAim": 0.25},
+  "particles": {"trigger": "action", "color": [0.1, 0.95, 1], "size": 5, "speed": 55, "lifetime": 1, "count": 14}
+}

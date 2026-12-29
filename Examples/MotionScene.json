@@ -1,0 +1,14 @@
+{
+  "capture": "motion",
+  "video": {"fps": 15, "crf": 18},
+  "steps": [
+    {"wait": 0.3},
+    {"shot": "Start"},
+    {"wait": 1.7},
+    {"shot": "Pose"},
+    {"wait": 2},
+    {"shot": "FollowThrough"},
+    {"wait": 3},
+    {"probe": "quit"}
+  ]
+}

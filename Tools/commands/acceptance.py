@@ -16,7 +16,7 @@ from packaging.pack import verify
 LEVELS = {'L1': '静态资产', 'L2': 'SDK 蓝图执行（非零售）', 'L3': '成品核包',
           'L4': '零售单机', 'L5': '同进程退场重进', 'L6': '零售双端与迟加入'}
 ROLES = ('solo', 'host', 'client')
-SDK_GENERATORS = ('starter', 'watch', 'trace', 'hud', 'locale', 'report')
+SDK_GENERATORS = ('starter', 'watch', 'trace', 'hud', 'locale', 'report', 'presentation')
 
 
 def register(commands):
@@ -171,12 +171,16 @@ def _sdk(mod, plan, pin, since, detail):
     subject = mod.name
     if mod.generator == 'locale':
         subject += ': {} rows, {} cultures'.format(len(mod.data['rows']), len(mod.data['cultures']))
-    elif mod.generator not in ('hud', 'report'):
+    elif mod.generator not in ('hud', 'report', 'presentation'):
         subject = '/Game/' + mod.name + '/' + mod.data['entry']
     marker = GENERATORS[mod.generator][2] + ' ' + subject
     _require(re.search(re.escape(marker) + r'(?=\s|$)', text) and ': Error:' not in text,
              '缺少本 Mod 的 SDK 运行成功标记或日志含错误')
     detail.update(source=str(log.relative_to(ROOT)), marker=marker, synthetic=True)
+    if mod.generator == 'presentation':
+        _require('equipment' in mod.data or 'animation' in mod.data, '纯资源配方没有运行时蓝图，不能判定 L2')
+        _require('DRG_PRESENTATION_RUNTIME_OK:' in text, '缺少装备或动作运行断言')
+        return
     if mod.generator in ('hud', 'locale', 'report'):
         return  # The commandlet exercises the widgets; there is no business event stream.
     if mod.generator == 'starter':
@@ -272,6 +276,7 @@ def _retail(mod, plan, role, run_id, pak, since, now, pin, detail):
     root = lab.root
     run = verified_report(mod.name, run_id)
     pin(lab.report)
+    _require(not run.get('scene_probe'), 'UE4SS 诊断场次不能作为正式业务验收，请使用实际 MintCat 部署场次')
     detail.update({k: run[k] for k in ('run_id', 'role', 'game_version', 'session', 'pid', 'process_created',
                                        'started_at', 'exited_at', 'exit_code', 'executable_sha256', 'pak_sha256',
                                        'deployed_files', 'profile_id')})

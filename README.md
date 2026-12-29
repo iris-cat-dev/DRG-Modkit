@@ -42,6 +42,8 @@ Set-Location ../DRG-Projects/RescueNote
 | 结算与统计 | `./modkit.cmd events 救援`、`./modkit.cmd build MissionStats`、`./modkit.cmd report-preview MissionStats` | [事件索引](docs/reference/游戏事件索引.md)与[逐人结算报表](docs/tutorials/HUD与结算.md#6-生成逐人结算报表)，可创建浮层或原生卡增行 |
 | 自定义设置及译文 | `new ID --modhub --settings fields.json`、`locale-import Texts strings.csv` | [设置页和偏好](docs/guides/ModHub.md)与[多语言配方](docs/tutorials/多语言.md) |
 | 多事件与换图 | `new-trace`、`trace-report`、`lifecycle-check` | [多来源时间线](docs/tutorials/技能与多人.md)与[退场检查](docs/reference/编辑器分析.md)，不是实机结论 |
+| 动作、装备与特效 | `anim-inspect`、`anim-retarget`、`new-presentation ID --config Examples/Presentation.json` | [一份配方](docs/guides/打包.md#表现配方)生成双视角外观、第三人称动作、终端、剪影、材质、声音和粒子。示例只给配置，自备有权使用的素材 |
+| 场景录像与视觉回归 | `lab-scene-check`、`lab-launch --scenario`、`lab-play`、`lab-compare` | [隔离录像、动作预览和像素对照](docs/reference/MintCat-CLI.md#场景录像与视觉回归)，诊断模式不计入业务验收 |
 | 业务验证 | `acceptance-plan`、`acceptance-verify`、`lab-create`、`acceptance-collect` | [分层验收与自定义验证器](docs/reference/自动化测试.md)和 [MintCat 隔离场次](docs/reference/MintCat-CLI.md) |
 | 版本维护 | `mod-history`、`pak-diff`、`release-prepare`、`release-check` | [历史对照](docs/reference/资产分析.md)与[本地发布、备份和恢复](docs/guides/打包.md)，不自动上传 |
 | [Examples/Mods/HelloMiner.json](Examples/Mods/HelloMiner.json) | `./modkit.cmd build HelloMiner` | 普通空间站问候，见[蓝图生成](docs/guides/蓝图生成.md) |

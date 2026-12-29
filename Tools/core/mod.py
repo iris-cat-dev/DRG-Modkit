@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from core.context import RECORD
+from core.context import RECORD, plain
 from core.engine import CONTENT, DIST, LIGHT, ROOT, SDK, WORK, commandlet, read_json
 
 EXAMPLE_MODS = 'Examples/Mods'
@@ -25,6 +25,7 @@ GENERATORS = {'starter': ('DRGStarter', 'DRG_STARTER_OK', 'DRG_VERIFY_OK'),
               'locale': ('DRGLocale', 'DRG_LOCALE_GENERATED', 'DRG_LOCALE_OK'),
               'trace': ('DRGWatch', 'DRG_TRACE_GENERATED', 'DRG_TRACE_OK'),
               'media': ('DRGMedia', 'DRG_MEDIA_GENERATED', 'DRG_MEDIA_OK'),
+              'presentation': ('DRGPresentation', 'DRG_PRESENTATION_GENERATED', 'DRG_PRESENTATION_OK'),
               'peer': ('DRGPeer', 'DRG_PEER_OK', 'DRG_PEER_OK')}
 DEVICE = re.compile(r'CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]', re.I)
 
@@ -126,6 +127,29 @@ def media_assets(data):
     return assets
 
 
+def source_fields(data):
+    """Yield writable (container, key) pairs, including nested local art sources."""
+    if data.get('generator') not in ('media', 'presentation'):
+        return
+    for fields in (('audio',), ('model',), ('animation', 'source'), ('material', 'texture'),
+                   ('equipment', 'icons', 'source')):
+        parent = data
+        for field in fields[:-1]:
+            parent = parent.get(field, {})
+            if not isinstance(parent, dict):
+                raise ValueError('表现配置必须是对象：' + field)
+        key = fields[-1]
+        if key in parent:
+            if not isinstance(parent[key], str) or not parent[key] or '\0' in parent[key]:
+                raise ValueError('源文件必须是本地路径：' + '.'.join(fields))
+            yield parent, key
+
+
+def generated_key(name, package):
+    # Preserve historical keys for flat assets. External packages may have equal leaf names.
+    return (package[len(name) + 1:] if package.startswith(name + '/') else package) + '.uasset'
+
+
 def packages(values):
     if not isinstance(values, list):
         raise ValueError('资产清单必须是字符串数组。')
@@ -155,6 +179,7 @@ class Mod:
         self.hub = 'hub' in data
         generated_imports = None
         declarations = data.get('declarations', [])
+        overrides = data.get('overrides', [])
         if self.starter:
             allowed = {'generator', 'entry', 'message', 'hub'}
             check_starter(data)
@@ -176,6 +201,10 @@ class Mod:
         elif self.generator == 'media':
             allowed = {'generator', *MEDIA}
             assets = media_assets(data)
+        elif self.generator == 'presentation':
+            from commands import presentation
+            allowed = presentation.FIELDS
+            assets, declarations, overrides, generated_imports = presentation.layout(data)
         elif self.generator == 'patch':
             allowed = {'generator', 'patches'}
             if not isinstance(data.get('patches'), dict) or not data['patches']:
@@ -190,7 +219,7 @@ class Mod:
         if data.keys() - allowed:
             raise ValueError('清单包含多余字段：' + ', '.join(sorted(data.keys() - allowed)))
         self.owned = [name + '/' + a for a in assets]
-        self.overrides = packages(list(data['patches']) if self.generator == 'patch' else data.get('overrides', []))
+        self.overrides = packages(list(data['patches']) if self.generator == 'patch' else overrides)
         self.declarations = list(HUB_DECLARATIONS) if self.hub else packages(declarations)
         for path in self.overrides:
             if path.split('/')[0].lower() in HUB_ROOTS:
@@ -211,7 +240,9 @@ class Mod:
                             bridge: [*HUB_DECLARATIONS, settings],
                             settings: [HUB_DECLARATIONS[1], entry]}
         elif generated_imports is not None:
-            self.imports = {name + '/' + src: [name + '/' + dst for dst in targets]
+            def qualify(package):
+                return package if '/' in package else name + '/' + package
+            self.imports = {qualify(src): [qualify(dst) for dst in targets]
                             for src, targets in generated_imports.items()}
             if self.generator == 'hud':
                 self.imports[self.owned[0]].extend(self.declarations)
@@ -240,11 +271,14 @@ class Mod:
             if not path.is_file() or not path.stat().st_size:
                 raise ValueError('缺少编辑器资产或原版声明：' + str(path))
 
-            if package in self.release:
-                # Package metadata is editor-only and can disappear during Cook.
-                with path.open('rb') as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
-                    if data.find(b'DRGModkitVirtual') >= 0:
-                        raise ValueError('禁止发布虚拟声明：' + package)
+            if package in self.release and self._virtual(path):
+                raise ValueError('禁止发布虚拟声明：' + package)
+
+    @staticmethod
+    def _virtual(path):
+        # Package metadata is editor-only and can disappear during Cook.
+        with path.open('rb') as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            return data.find(b'DRGModkitVirtual') >= 0
 
     def run_generator(self, verify):
         command, created, checked = GENERATORS[self.generator]
@@ -263,36 +297,64 @@ class Mod:
         folder.mkdir(exist_ok=True, parents=True)
         state = self.work / 'generated.json'
         previous = read_json(state) if state.exists() else {}
-        targets = [folder / (p.split('/')[-1] + '.uasset') for p in self.owned]
-        # Only retire known generated packages when switching entry, generator or Hub.
-        old = []
-        for stem in (*ENTRIES, 'WBP_Greeting', *HUB_ASSETS, *PROBES['watch'], *PROBES['peer'],
-                     EVENT_LOG, 'SG_Trace', 'WBP_HudPanel', 'WBP_Locale', *REPORT_ASSETS, *MEDIA['audio'], *MEDIA['model']):
-            path = folder / (stem + '.uasset')
-            if not path.exists() or (path not in targets and path.name not in previous):
+        if not isinstance(previous, dict):
+            raise ValueError('生成记录不是对象：' + str(state))
+        targets = {generated_key(self.name, p): CONTENT / (p + '.uasset') for p in self.release}
+        candidates = dict(targets)
+        # Retire only packages from known generator families, never a path supplied by the ledger alone.
+        known = {*ENTRIES, 'WBP_Greeting', *HUB_ASSETS, *PROBES['watch'], *PROBES['peer'],
+                 EVENT_LOG, 'SG_Trace', 'WBP_HudPanel', 'WBP_Locale', *REPORT_ASSETS, *MEDIA['audio'], *MEDIA['model'],
+                 'A_Motion', 'BP_Presentation', 'T_Surface', 'M_Surface', 'M_Sprite', 'P_Burst'}
+        for key in previous.keys() - targets.keys():
+            if not key.endswith('.uasset'):
                 continue
-            if path.is_symlink() or sha256(path) != previous.get(path.name):
+            if key[:-7] in known:
+                candidates[key] = folder / key
+            elif '/' in key:
+                from commands.gallery import is_override
+                if is_override(key[:-7]):
+                    packages([key[:-7]])
+                    candidates[key] = CONTENT / key
+        old = []
+        for key, path in candidates.items():
+            for part in reversed(path.relative_to(CONTENT).parents):
+                plain(CONTENT / part)
+            if not plain(path).exists():
+                continue
+            if path.stat().st_nlink != 1 or sha256(path) != previous.get(key):
                 raise ValueError('拒绝覆盖手改或来源未知的 {}。保留手改请改用 manual 清单；重做请先移出 Content 备份。'.format(path))
             old.append(path)
+        # A failed first import must not pin a half-created skeleton for the next attempt.
+        missing = []
+        if self.generator == 'presentation':
+            for package in self.declarations:
+                path = CONTENT / (package + '.uasset')
+                for part in reversed(path.relative_to(CONTENT).parents):
+                    plain(CONTENT / part)
+                if not plain(path).exists():
+                    missing.append(path)
         with tempfile.TemporaryDirectory(dir=self.work) as tmp:
             backup = Path(tmp)
             moved = []
             try:
-                for path in old:
-                    path.rename(backup / path.name)
+                for index, path in enumerate(old):
+                    path.rename(backup / str(index))
                     moved.append(path)
                 self.run_generator(False)
                 self.check_sources()
                 self.run_generator(True)
-                record = {p.name: sha256(p) for p in targets}
+                record = {key: sha256(path) for key, path in targets.items()}
                 temp = backup / 'generated.json'
                 temp.write_text(json_text(record), encoding='utf-8')
                 temp.replace(state)
             except BaseException:
-                for path in targets:
+                for path in targets.values():
                     if path.exists() and (path in moved or path not in old):
                         path.unlink()
-                for path in moved:
-                    (backup / path.name).replace(path)
+                for index, path in enumerate(moved):
+                    (backup / str(index)).replace(path)
+                for path in missing:
+                    if plain(path).is_file() and path.stat().st_size and path.stat().st_nlink == 1 and self._virtual(path):
+                        path.unlink()
                 raise
         print('资产已生成并重新加载验证：' + str(folder))
