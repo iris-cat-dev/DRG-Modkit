@@ -16,4 +16,6 @@ description: 定位本地 DRG 游戏资产、分析 PAK、uasset、蓝图父类�
 3. 找 `*_C` 和 `Default__*_C`，按 Outer 区分同名组件。索引 0 为空，负 n 查 Imports[-n-1]，正 n 查 Exports[n-1]。从事件或函数进 `ExecuteUbergraph`，核入口偏移、分支、委托和 RPC 权限；区分原生调用、未解析表达式、确有字节码的函数。`./modkit.cmd sdk 函数名` 核签名，不用 SDK 桩推断游戏行为。
 4. 编辑器资产改用 `./modkit.cmd inspect /Game/HelloMiner/InitSpacerig`，核节点与 pins.links 的执行线和数据线；`refs` 查引用者。Cook 会移除编辑器图，禁止将零售文件直接复制进 Content。要引用原版对象转 `drg-virtual`。
 
+旧业务升级以**独立旧版 Mod PAK** 为基线，不选零售或合集。用 [legacy-import](../../../docs/getting-started/快速开始.md#导入非-modkit-旧业务) 清点与作者 `Content` 同路径的编辑器包。`Inputs/<ID>/Legacy/Inventory.json` 的 `baseline` 是旧包和各条目指纹；`editors`、`media` 是源文件指纹，不能相互代替。重打后先核对旧包 SHA-256，再 `pak-diff 旧业务.pak dist/ID.pak --details --out 对照.json`，查增删、依赖、CDO 和入口变化；同名不证明源码版本一致，Cook 差异也不等于玩法变化。
+
 报告分四项：证据位置、真实读取的类型和关系、尚不能确定的行为、最小验证方法。模型/材质/特效分别加载 `drg-mesh`、`drg-material`、`drg-fx`。

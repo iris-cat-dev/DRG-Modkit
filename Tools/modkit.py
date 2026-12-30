@@ -15,7 +15,7 @@ if __name__ == '__main__':
 from analysis.assets import analyze, catalog
 from analysis.hub import check_hub
 from commands import acceptance, event_index, history, hud, lab, lifecycle, locale, project, release, report, trace
-from commands import presentation, retarget
+from commands import art, cosmetic, expressions, legacy, presentation, retarget
 from commands.discovery import lookup, skills
 from commands.editor import hub_preview, inspect_asset, references, virtual
 from core.engine import (LIGHT, ROOT, WORK, check_modules, commandlet, compile_editor, doctor,
@@ -40,7 +40,7 @@ def parse():
     commands.add_parser('editor', help='独占工作区并打开 UE，退出编辑器后释放').add_argument('id')
     commands.add_parser('project-upgrade', help='显式将轻量工程切换到当前 SDK 版本').add_argument('id')
     for module in (project, history, lifecycle, acceptance, lab, hud, report, event_index, locale, trace, release,
-                   presentation, retarget):
+                   presentation, retarget, art, cosmetic, expressions, legacy):
         module.register(commands)
     commands.add_parser('skills', help='列出或读取 AI 技能').add_argument('name', nargs='?')
     wiki = commands.add_parser('wiki', help='联网查 DRG Wiki 的名称与机制候选，不写入工程')
@@ -145,11 +145,11 @@ def main():
     args = parse()
     task = args.task
     if context.RECORD:
-        if task in ('project-new', 'handoff', 'test') or getattr(args, 'template', False):
+        if task in ('project-new', 'legacy-import', 'handoff', 'test') or getattr(args, 'template', False):
             raise ValueError('请从公共 SDK 目录执行此命令。')
         if getattr(args, 'id', ROOT.name) != ROOT.name:
             raise ValueError('业务目录中的 ID 必须为 ' + ROOT.name)
-    elif hasattr(args, 'id') and task != 'project-new' and not (task == 'project-doctor' and args.root):
+    elif hasattr(args, 'id') and task not in ('project-new', 'legacy-import') and not (task == 'project-doctor' and args.root):
         from core.mod import manifest_path
         local = manifest_path(args.id)
         target = context.PROJECTS / args.id

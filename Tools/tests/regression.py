@@ -10,7 +10,7 @@ from core.engine import WORK
 from core.mod import json_text
 from tests import copy_sdk, require
 from tests import acceptance, event_index, history, hud, lab, lifecycle, locale_flow, projects, release, report, settings, trace
-from tests import presentation, retarget, scene
+from tests import art, cosmetic, expressions, legacy, presentation, retarget, scene
 from tests.assets import inspect_assets
 from tests.entry import build_entry, switch_entry
 from tests.hub import hub_regression
@@ -46,12 +46,16 @@ def regression():
             media_regression(sdk, run)
             retarget.regression(sdk, run)
             presentation.regression(sdk, run)
+            expressions.regression(sdk, run)
+            art.regression(sdk, run)
             projects.regression(sdk, run)
             data_regression(sdk, run)
             release.regression(sdk, run)
             capture_regression(sdk, run)
             acceptance.regression(sdk, run)
             pak, original = build_entry(sdk, run)
+            cosmetic.regression(sdk, run)
+            legacy.regression(sdk, run)
             lab.regression(sdk, run)
             scene.regression(sdk, run)
             inspect_assets(sdk, run, pak)

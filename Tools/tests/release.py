@@ -62,8 +62,30 @@ def regression(sdk, run):
     run('release-archive', name, '--sha256', pin)
     run('release-archive', *selected, reject=True)
     run('release-check', *selected, '--archived', '--sha256', pin)
+    record = {'game_id': 2475, 'mod_id': 101, 'url': 'https://mod.io/g/drg/m/qa-data',
+              'version': version, 'active_file_id': 31, 'previous_file_id': 29, 'file_live': True,
+              'public_tags': ['Cosmetic'], 'scan': 'No virus detected', 'public_release_notes_match': True,
+              'observed_at': '2026-02-01T10:15:32.044Z', 'private_field': 'not-for-export',
+              'download': {'status': 200, 'size': upload.stat().st_size, 'sha256': sha256(upload)}}
+    received = ('release-receipt', *selected, '--sha256', pin, '--observed', 'observed.json',
+                '--previous-file-id', '29', '--expect-tag', 'Cosmetic')
+    for change in ({'game_id': 1}, {'mod_id': 102}, {'previous_file_id': 28}, {'active_file_id': 29},
+                   {'file_live': False}, {'scan': 'Scanning'}, {'public_tags': []}, {'public_release_notes_match': False},
+                   {'download': dict(record['download'], sha256='0' * 64)}):
+        (sdk / 'observed.json').write_text(json_text(dict(record, **change)), encoding='utf-8')
+        run(*received, reject=True)
+    (sdk / 'observed.json').write_text(json_text(record), encoding='utf-8')
+    run(*received, '--download', str(upload), reject=True)
+    downloaded = sdk / 'Downloaded.zip'
+    downloaded.write_bytes(upload.read_bytes())
+    run(*received, '--out', 'checked.json', '--download', str(downloaded))
+    checked = read_json(sdk / 'checked.json')
+    require(checked['pak_sha256'] == sha256(pak) and checked['download_rehashed'] and
+            'not-for-export' not in json_text(checked), '核验摘要未绑定 PAK 或泄露原始页面字段')
     with ZipFile(upload, 'w') as bad:
         bad.writestr(pak.name, bytes(pak.stat().st_size))
+    downloaded.write_bytes(upload.read_bytes())
+    run(*received, '--download', str(downloaded), reject=True)
     altered = read_json(index)
     altered[upload.name] = sha256(upload)
     index.write_text(json_text(altered), encoding='utf-8')

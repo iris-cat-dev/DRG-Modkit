@@ -21,6 +21,12 @@ description: 编写、运行与排查 DRG 自动化测试、验证 UE 蓝图运�
 
 联机基础验证用 `./modkit.cmd build PeerProbe`、`./modkit.cmd peer-test PeerProbe`。用两个 UE 游戏进程跑本机回环和迟加入，证据在 `Saved/Modkit/PeerProbe/PeerTests/`，不代表零售或业务 RPC 通过。实机同局双方有新探针槽时，用 `./modkit.cmd peer-check PeerProbe 房主文件 客机文件` 对照网络角色、场次和三个匹配样本。不要用两份彼此匹配的旧记录代替本局。见[双端复制验证](../../../docs/reference/自动化测试.md#双端复制验证)和 `Tools/tests/peer.py`、`probes.py`。
 
+## 启动地图动画诊断（非 L4）
+
+复制 [PreviewScene.json](../../../Examples/PreviewScene.json)，改成目标 SkeletalMesh、AnimSequence、材质槽、曲线与骨骼。`lab-scene-check 场景.json` 只预检输入；`preview ID --scene 场景.json --run-id 新场次 --source 干净游戏根 --game-version 实际版本 --ue4ss 可信发行目录 --ffmpeg 编码器` 用已验证成品新建隔离副本并离屏采集，不进任务、不改登录或常用安装。用法与回滚见 [MintCat 手册](../../../docs/reference/MintCat-CLI.md#preview启动地图离屏预览)。
+
+先以 `rate:1` 看原速。`loop` 必须实测播放位置走到尾部再回绕，不能按视频时长猜圈数；短动作选 `once`，慢放另给 `rate:0.5`，定点用 `sample` 和 `times`。正、侧、背、底看 `Sheet.png`，异常复查原帧和 `Scene.json` 中的实际位置、曲线活跃区间、中性帧占比、骨坐标和异常项；合成背景不作原图证据。缺帧、缺读数、崩溃或未完成的场次不得判通过，`recorded` 也不说明正式部署和业务事件成立。
+
 ## 零售实测
 
 - 用户要求实机测试即包含必要的隔离部署、启动和重启。已有可用环境就复用。用 [drg-mintcat](../drg-mintcat/SKILL.md) 核对安装目标、包指纹、存档及进程归属；默认单机，只操作本次测试实例。需要联机时再按范围做私有房主/客机、迟加入等对照。

@@ -6,7 +6,7 @@ import threading
 import time
 import uuid
 
-from commands import lab_pixels, lab_video, lab_windows
+from commands import lab_pixels, lab_preview, lab_video, lab_windows
 from commands.lab_files import EXE, Run, check, copy_new, file_lock, locked, now, relative, safe, token, write_json
 from core.mod import sha256
 
@@ -82,14 +82,18 @@ def _action(step):
 def scenario(path, ffmpeg):
     raw = safe(path.absolute()).read_bytes()
     data = json.loads(raw.decode('utf-8-sig'), object_pairs_hook=_object)
-    check(isinstance(data, dict) and set(data) <= {'steps', 'video', 'capture'} and isinstance(data.get('steps'), list) and
-          1 <= len(data['steps']) <= 1000, '场景需要 1–1000 个 steps，可选 video。')
+    check(isinstance(data, dict), '场景 JSON 须为对象。')
     video = data.get('video', {})
     if video is not False:
         check(isinstance(video, dict) and set(video) <= {'fps', 'crf'}, 'video 需要 {fps, crf} 或 false。')
         fps, crf = video.get('fps', 15), video.get('crf', 20)
         check(type(fps) is int and 1 <= fps <= 60 and type(crf) is int and 0 <= crf <= 51,
               'fps 需为 1–60 整数，crf 需为 0–51 整数。')
+    if data.get('capture') == 'preview':
+        lab_preview.validate(data)
+        return raw, data, {}, (640, 640), True, None if video is False else lab_video.encoder(ffmpeg)
+    check(set(data) <= {'steps', 'video', 'capture'} and isinstance(data.get('steps'), list) and
+          1 <= len(data['steps']) <= 1000, '场景需要 1–1000 个 steps，可选 video。')
     held, names = set(), set()
     baselines = {}
     check(data.get('capture', 'window') in ('window', 'motion'), 'capture 只能是 window 或 motion。')
@@ -149,7 +153,7 @@ def scenario(path, ffmpeg):
 def preflight(args):
     _, data, baselines, size, probe, encoder = scenario(args.scenario, args.ffmpeg)
     print('场景预检：{} 步，{} 个基线，客户区={}，需观察器={}，编码器={}'.format(
-        len(data['steps']), len(baselines), size, probe, encoder))
+        len(data['views'] if data.get('capture') == 'preview' else data['steps']), len(baselines), size, probe, encoder))
 
 
 def status(scene, state):
@@ -159,6 +163,23 @@ def status(scene, state):
     if not state['exited_at'] or state['exit_code'] is None:
         return 'pending_exit'
     return 'matched' if scene['matched'] else 'recorded'
+
+
+def _clear_request(request, line, deadline):
+    # The observer polls even after replying. On Windows Lua may still hold this
+    # exact request open without FILE_SHARE_DELETE. Never unlink a successor.
+    deadline = min(deadline, time.monotonic() + 0.5)
+    while True:
+        try:
+            if not safe(request).is_file():
+                return
+            check(request.read_bytes() == line, '观察器请求已替换，拒绝删除。')
+            request.unlink()
+            return
+        except OSError as error:
+            if getattr(error, 'winerror', None) != 32 or time.monotonic() + .01 >= deadline:
+                raise
+            time.sleep(0.01)
 
 
 class Playback:
@@ -194,13 +215,14 @@ class Playback:
     def request(self, command, deadline, event):
         directory = self.run.root / 'User'
         request = safe(directory / 'SceneProbe.request')
-        reply = directory / 'SceneProbe.reply'
         key = uuid.uuid4().hex
         line = '{} {}\n'.format(key, command).encode('ascii')
         temp = safe(directory / (key + '.tmp'))
         check(not request.exists(), '观察器已有未处理请求，不覆盖。')
-        # Do not hold the previous reply open while Lua is replacing it on Windows.
-        previous = reply.stat().st_mtime_ns if safe(reply).is_file() else None
+        # A shared reply can be pending deletion between two Windows stat calls.
+        # Publish once per UUID so the link check never races replacement.
+        reply = safe(directory / (key + '.reply'))
+        check(not reply.exists(), '本次观察器回复路径已占用。')
         with temp.open('xb') as stream:
             stream.write(line)
         try:
@@ -208,28 +230,24 @@ class Playback:
             temp.rename(request)  # Windows: atomic and fails if another request appeared.
             try:
                 while True:
-                    try:
-                        changed = safe(reply).stat().st_mtime_ns != previous
-                    except FileNotFoundError:
-                        changed = False
-                    if changed:
-                        with reply.open('rb') as stream:
+                    if reply.is_file():
+                        with safe(reply).open('rb') as stream:
                             raw = stream.read(4097)
-                        if raw.startswith(key.encode('ascii') + b' '):
-                            check(len(raw) <= 4096 and len(raw.splitlines()) == 1, '观察器回复不是单行或过长。')
-                            status_text, _, value = raw[33:].decode('utf-8').rstrip('\r\n').partition(' ')
-                            event.setdefault('replies', []).append(dict(id=key, status=status_text, value=value,
-                                                                       seconds=self.elapsed()))
-                            check(status_text == 'ok', '观察器拒绝请求：' + value)
-                            return value
+                        check(raw.startswith(key.encode('ascii') + b' ') and len(raw) <= 4096 and
+                              len(raw.splitlines()) == 1, '观察器回复 ID 不符、不是单行或过长。')
+                        status_text, _, value = raw[33:].decode('utf-8').rstrip('\r\n').partition(' ')
+                        event.setdefault('replies', []).append(dict(id=key, status=status_text, value=value,
+                                                                   seconds=self.elapsed()))
+                        safe(reply).unlink()
+                        check(status_text == 'ok', '观察器拒绝请求：' + value)
+                        return value
                     check(time.monotonic() < deadline, '观察器超时：' + command)
                     # A quit acknowledgement can race teardown of the verified HWND. No more input follows it.
                     if command != 'quit':
                         self.guard()
-                    time.sleep(0.03)
+                    time.sleep(0.004 if self.motion else 0.03)
             finally:
-                if safe(request).is_file() and request.read_bytes() == line:
-                    request.unlink()
+                _clear_request(request, line, deadline)
         finally:
             if safe(temp).is_file() and temp.read_bytes() == line:
                 temp.unlink()
@@ -239,18 +257,23 @@ class Playback:
         with self.frame_lock:
             event = self.report['motion']
             self.request('frame', time.monotonic() + 5, event)
-            path = safe(self.run.root / 'User' / (event['replies'][-1]['id'] + '.png'))
-            check(path.is_file() and 0 < path.stat().st_size <= 4 * 640 * 640 + 65536, '动作预览未输出有效图像。')
-            try:
-                raw, rgb = lab_pixels.render_target(path, screenshot or not event.get('visible'))
-                if rgb is not None:
-                    check(min(rgb) != max(rgb), '动作预览没有画面。')
-                    event['visible'] = True
-                    if screenshot:
-                        return lab_pixels.png(640, 640, rgb)
-                return raw
-            finally:
-                path.unlink()
+            raw, rgb = self.read_frame(event, screenshot or not event.get('visible'))
+            if rgb is not None:
+                event['visible'] = True
+                if screenshot:
+                    return lab_pixels.png(640, 640, rgb)
+            return raw
+
+    def read_frame(self, event, pixels):
+        path = safe(self.run.root / 'User' / (event['replies'][-1]['id'] + '.png'))
+        check(path.is_file() and 0 < path.stat().st_size <= 4 * 640 * 640 + 65536, '动作预览未输出有效图像。')
+        try:
+            raw, rgb = lab_pixels.render_target(path, pixels)
+            if rgb is not None:
+                check(lab_pixels.has_contrast(rgb), '动作预览没有画面。')
+            return raw, rgb
+        finally:
+            path.unlink()
 
     def execute(self, step, event):
         action = _action(step)
@@ -291,6 +314,9 @@ class Playback:
             event['end'] = self.elapsed()
 
     def record(self, data, encoder):
+        if data.get('capture') == 'preview':
+            self.motion = True
+            return lab_preview.record(self, data, encoder)
         steps = data['steps']
         quit_last = steps[-1].get('probe') == 'quit'
         self.motion = data.get('capture') == 'motion'
@@ -301,7 +327,6 @@ class Playback:
             if self.motion:
                 self.report['motion'] = {}
                 self.request('motion', time.monotonic() + 15, self.report['motion'])
-                self.wait(0.2)
             if encoder:
                 self.recorder = lab_video.Recorder(self.window, self.folder, encoder, data.get('video', {}), self.origin,
                                                    self.motion_frame if self.motion else None)
@@ -325,7 +350,7 @@ class Playback:
 
 
 def _comparisons(folder, data, report):
-    for step in data['steps']:
+    for step in data.get('steps', []):
         if 'baseline' not in step:
             continue
         name = step['shot'] + '.png'
@@ -336,22 +361,49 @@ def _comparisons(folder, data, report):
         report['matched'] = all(r['matched'] for r in report['comparisons'])
 
 
-def _commit(run, folder, report, data):
+def _artifacts(run, folder, report, data):
     from commands import lab
-    report['finished_at'] = now()
-    write_json(folder / 'Scene.json', report)
-    outputs = {'Scenario.json': 'scenario', 'Video.mp4': 'video', 'Encoder.txt': 'encoder', 'Scene.json': 'scene'}
-    for step in data['steps']:
+    preview = data.get('capture') == 'preview'
+    outputs = {'Scenario.json': 'scenario', 'Video.mp4': 'video', 'Encoder.txt': 'encoder'}
+    if preview:
+        outputs.update(lab_preview.outputs(report))
+        if data.get('video') is False:
+            for name in ('Video.mp4', 'Encoder.txt', 'Frames.txt'):
+                outputs.pop(name)
+    for step in data.get('steps', []):
         if 'shot' in step:
             outputs['Shot-' + step['shot'] + '.png'] = 'screenshot'
         if 'baseline' in step:
             outputs['Baseline-' + step['shot'] + '.png'] = 'baseline'
             outputs['Diff-' + step['shot'] + '.png'] = 'diff'
     items = []
+    missing = []
     for name, kind in outputs.items():
         path = safe(folder / name)
-        if path.is_file():
+        if path.is_file() and (kind == 'encoder' or not preview or path.stat().st_size):
             items.append(lab.evidence_item(run, path, kind, 'Game/' + EXE, path.stat().st_mtime_ns))
+        elif preview and kind != 'encoder':
+            missing.append(name)
+    if preview and report['completed']:
+        views = report['views']
+        if len(views) != len(data['views']) or any(
+                not event['completed'] or not event['frames'] or
+                (view['mode'] == 'sample' and len(event['frames']) != len(view['times']))
+                for event, view in zip(views, data['views'])):
+            missing.append('views/frames')
+        if missing:
+            report.update(completed=False, error='预览取证不完整：' + ', '.join(missing))
+            report['anomalies'].append(report['error'])
+    return items
+
+
+def _commit(run, folder, report, data):
+    from commands import lab
+    report['finished_at'] = now()
+    items = _artifacts(run, folder, report, data)
+    path = folder / 'Scene.json'
+    write_json(path, report)
+    items.append(lab.evidence_item(run, path, 'scene', 'Game/' + EXE, path.stat().st_mtime_ns))
     summary = dict(report=(folder / 'Scene.json').relative_to(run.root).as_posix(),
                    completed=report['completed'], matched=report['matched'])
     with locked(report['mod'], report['run_id']) as latest:
@@ -378,6 +430,7 @@ def play(args):
               not state['cleaned'] and not state['exited_at'] and state['exit_code'] is None,
               '需要本次 lab-launch 已核实且仍在运行的实例。')
         check(not probe or state.get('scene_probe') is True, '本场次没有启用观察器。')
+        lab_preview.check_binding(state, data, args.focus)
         folder = safe(run.root / 'Evidence' / ('Scene-' + uuid.uuid4().hex))
         folder.mkdir(parents=True)
         with (folder / 'Scenario.json').open('xb') as stream:
@@ -390,7 +443,7 @@ def play(args):
                                         'session', 'role', 'game_version')}
         report.update(scope='visual_only', completed=False, matched=None, events=[], comparisons=[])
         try:
-            motion = data.get('capture') == 'motion'
+            motion = data.get('capture') in ('motion', 'preview')
             print('{} 秒后开始{}。'.format(args.delay, '离屏动作预览' if motion else '前台窗口测试'), flush=True)
             time.sleep(args.delay)
             window = None

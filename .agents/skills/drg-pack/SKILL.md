@@ -11,6 +11,10 @@ description: 编写 manual 清单、查资产依赖、Cook、制作或复核 V11
 
 升级后执行 `pak-diff 旧.pak 新.pak --details --allow /Game/预期改动包`，逐个列允许项。发版用 `release-prepare ID --version X.Y.Z`、`release-check ID --preflight` 和 `release-archive ID`。`--modio` 对照公开 JSON，不自动发布。`release-rollback` 只恢复本地新副本。作者输入需另用 `project-export`。
 
+获明确授权更新原条目时转 [drg-publish](../drg-publish/SKILL.md)，核对活动文件、扫描、标签与回下载，留存脱敏回执。
+
+外观替换先评估网格、材质、Morph + 现有动画序列曲线能否满足，不因习惯创建蓝图入口。`verify` 后运行 `./modkit.cmd cosmetic-check ID --previous 旧版.pak --strict`，首包省略 `--previous`。读 `Saved/Modkit/<ID>/Cosmetic.json`，按实际顶层导出和导入找入口、蓝图、玩法引用与 PhysicsAsset；区分同路径已有类型、内容改写及新路径。未知不能判为无风险，历史已有也不能免查碰撞。见[外观包风险复核](../../../docs/guides/打包.md#外观包风险复核)；不推断自动分级或承诺 Verified。
+
 只改已 Cook 的标量时走[指纹覆盖](../../../docs/guides/打包.md#修改已-cook-的数值)：`patch-fields /Game/...` 核对导出、类型、旧值及嵌套路径，`new-patch ID /Game/... --set '导出:属性=值'` 固定基线，再 `build ID`、`verify ID`。非原版源每一步读取基线都显式传同一个 `--pak`。不要把反序列化输出放进 Content，不得绕过源指纹或整包回读失败。
 
 批改 DataTable 先 `table-export /Game/... --out 本地.csv`，只填需要改的 `after`，再 `new-table ID 本地.csv`。换已序列化的对象硬引用用 `new-patch ID /Game/... --replace '导出:字段=/Game/.../A.A'`，核对原生类和同一导入的其他消费者。引用独立资源包时，建清单、构建均指定 `--target-pak`，两份 PAK 配套交付。详见[表格与替换](../../../docs/guides/打包.md#datatable-批量编辑)。

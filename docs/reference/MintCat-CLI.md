@@ -341,6 +341,28 @@ $Key = [guid]::NewGuid().ToString('N')
 
 每次写入 `Evidence/Scene-<ID>/`：场景快照、`Scene.json`、截图、实际采样时间与可选 `Video.mp4`、基线和差异图。`fps` 是采集目标，实际帧率以报告为准。运行中是 `pending_exit`；退出后用 `lab-report` 看 `scenes`：无基线为 `recorded`，所有基线合格为 `matched`，未完成、差异越界、异常退出或检测到崩溃为 `failed`。场景结果不写成业务验收结论。失败后若游戏仍在运行，从本次窗口退出，保留报告。
 
+### `preview`：启动地图离屏预览
+
+用于检查单个 SkeletalMesh 与 AnimSequence 在**本机零售引擎**中的画面、曲线权重与骨骼位置。它不进任务，不测正式挂载、输入或玩法。先构建并 `verify` 待测 ID，确认测试账号、存档、云同步隔离。`$Clean` 是干净的 Steam 安装根，`$Version` 是核实过的实际版本，`$Loader` 是可信 UE4SS 目录，`$FF` 是本机 ffmpeg 可执行文件。示例路径相对 SDK；轻量工程可把 JSON 复制到业务目录后修改。
+
+```powershell
+$Scene = 'Examples/PreviewScene.json'
+./modkit.cmd lab-scene-check $Scene --ffmpeg $FF
+./modkit.cmd preview MyLook --scene $Scene --run-id Lens01 --source $Clean --game-version $Version --ue4ss $Loader --ffmpeg $FF
+```
+
+第一条只预检配置与编码器，不证明资源存在。第二条用新场次依次执行副本创建、单包诊断部署、单机启动、录制、正常退出与报告审计，不接管正在运行的游戏。沿用 `lab-*` 的独立 User、进程身份和证据指纹检查，配置绑定本次观察器，不能把正式场次改成预览或中途换脚本。`--delay` 默认 18 秒，仅留给游戏初始化，非首帧等待。失败后若游戏仍在运行，只从本次窗口退出；按下节用相同 ID 清理。
+
+诊断观察器与采集命令必须同版。每次只交给观察器一条 `SceneProbe.request`，回复及渲染帧按该请求的 UUID 单独生成，不共享会被覆盖的回复文件。Windows 遇到删除冲突时只对仍属于该请求的文件、在原截止时间内短暂重试；若文件已换、链接检查失败或超过期限，保留失败记录，不能删锁或关闭归属检查。更新 SDK 后请新建场次，不替换已登记的脚本。
+
+以 [PreviewScene.json](../../Examples/PreviewScene.json) 为起点。示例读原版资源；要核对自有 PAK，**改成自己实际 Cook 的包长名**，同路径覆盖时另做不带覆盖的对照。只接受可信的 `/Game/`、`/Engine/` 包长名，段名限英数字、下划线和短横线；不填 `.对象`、`_C`、文件扩展、脚本、类名或协议路径。观察器在 `LVL_StartingScreen` 核对对象、类型、同一骨架、槽号和实际替换结果。
+
+- `mesh`、`animation` 必填。`rotation` 为网格绕 Z 旋转（默认 −90°）。`materials` 形如 `[{"slot":0,"material":"/Game/MyLook/MI_Paint"}]`，槽从 0 开始，省略则保留原材质。`curves` 填要观测的实际动画曲线名，如 `["Blink"]`；`bones` 填骨名，不填默认不取。读数为 AnimInstance 曲线和骨骼世界坐标（厘米，舞台原点 Z=10000），不是顶点蒙皮权重。不存在、非活动或无法查询的曲线不能当作 0。
+- `views` 每项一个唯一 `name` 与 `mode`。`yaw` 0/90/180 分别为正、侧、背面，`pitch:-90` 从下向上拍；正面取决于网格朝向。`distance` 为相机距离（默认 200 cm），`height` 为相对舞台的瞄准高度（30 cm），`fov` 默认 32°。`intensity` 调整五盏固定比例点光源的主灯强度（10500）。可选顶级 `background:[45,60,80]` 只为拼图和视频后期换底：逐帧从左上角按精确 RGB 四连通填充（视频用 [FFmpeg floodfill](https://ffmpeg.org/ffmpeg-filters.html#floodfill)），非抠像；主体勿贴角，原始 PNG 不变。
+- `mode:"sample"` 按 `times:[0,0.125,0.25]` 的**序列秒数**递增定点，暂停并等待下一次引擎更新后取图，核对实际位置；不设 `rate`。`mode:"once"` 原速播至尾帧，慢放可给 `rate:0.5`，不等回绕。`mode:"loop"` 从首帧实录到观察到末端返回开头；按 `GetPosition` 和 `SequenceLength` 判圈，不按墙钟或固定几秒裁切。实时默认 `rate:1`，另乘资产 `RateScale`，限正向、每圈不超过 600 秒。位置停滞、跳跃超过单圈 1/4 或超出采样容差均失败；过短动作可改用定点检查。
+- `video:{"fps":15,"crf":18}` 目标帧率与编码质量；`false` 跳过录像和 ffmpeg，仍取 PNG 和拼图。`Evidence/Scene-*/Scenario.json` 保存配置，`Scene.json` 的 `views[].frames` 逐帧列实际秒数、权重、骨骼、采集时间和图片名，`weights` 列采样数、最小/最大/均值、首次峰值位置、非零帧数、`active_intervals`（绝对值大于 0.0001 的连续区间数）。`neutral_ratio` 是该视角全部观测曲线同时不超过该阈值的**帧占比**，未观测为 `null`，不是持续时长占比。`anomalies` 提示全零或超出 0–1 的曲线，需按资产设计复核。
+- `Frame-*.png` 为原始 640×640 帧，`Sheet.png` 按视角逐行均匀选至多 8 帧，`sheet` 对应来源。`Frames.txt` 给出 `Video.mp4` 拼接顺序与时长（实录据位置差和实际倍率，定点按目标 fps 展示），不录声音。缺图、序号错配、读数缺失、编码帧数不符或异常退出不能算完成。即使 `recorded` 也只代表取证，不是视觉合格，更不是 L4–L6。
+
 ### 退出后的回滚与释放空间
 
 ```powershell

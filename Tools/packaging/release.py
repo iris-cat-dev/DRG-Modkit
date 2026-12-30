@@ -266,9 +266,15 @@ def _text(path):
 
 def _notes(stage, args, meta, deps, diff):
     title = '# {} {}\n\n'.format(meta['mod'], meta['version'])
-    changes = _text(args.changelog) if args.changelog else ''
-    (stage / NOTES[2]).write_text(title + changes + diff, encoding='utf-8')
     ids = ', '.join(map(str, deps['modio'])) if deps['confirmed'] else None
+    changes = _text(args.changelog) if args.changelog else ''
+    # Keep player-facing facts separate from the internal per-file diff.
+    n = len(deps['overrides'])
+    changes += ('Direct mod.io dependencies: {}. Overridden assets: {}.\n'
+                'mod.io 直接依赖：{}。同路径覆盖：{} 项。\n\n').format(
+                    'unconfirmed' if ids is None else ids or 'none', n,
+                    '未确认' if ids is None else ids or '无', n)
+    (stage / NOTES[2]).write_text(title + changes + diff, encoding='utf-8')
     paths = ', '.join('/Game/' + p for p in deps['overrides'])
     for i, (source, template) in enumerate([
             (args.description_zh, '深岩银河模组。启用 {}。更新前请先停用旧版。\n\nmod.io 依赖：{}\n\n同路径覆盖：{}\n'),

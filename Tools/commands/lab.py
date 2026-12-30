@@ -5,7 +5,7 @@ import subprocess
 import time
 import uuid
 
-from commands import lab_mint, lab_probe, lab_scene, lab_windows
+from commands import lab_mint, lab_preview, lab_probe, lab_scene, lab_windows
 from commands.lab_files import (EXE, check, copy_new, digest, files, fingerprint, identity, locked, now,
                                 relative, safe, stock_files, token, write_json)
 from core.engine import read_json
@@ -49,6 +49,7 @@ def register(commands):
     parser = command('purge', purge, '释放已移出的原版副本，保留审计证据（默认预览）')
     parser.add_argument('--apply', action='store_true', help='不可逆释放；执行后不可 restore')
     lab_scene.register(commands, command)
+    lab_preview.register(commands)
 
 
 def create(args):
@@ -126,15 +127,17 @@ def launch(args):
           '联机需独立账号并隔离云同步，指定 --session 与 --isolated-account。')
     session = token(args.session or args.run_id)
     probe = False
+    data = {}
     if args.scenario:
         check(0 <= args.delay <= 60, '--delay 需要 0–60 秒。')
-        probe = lab_scene.scenario(args.scenario, args.ffmpeg)[4]
+        _, data, _, _, probe, _ = lab_scene.scenario(args.scenario, args.ffmpeg)
     with locked(args.id, args.run_id) as run:
         state = run.state
         check(state['deployed'] and not state['pid'], '需要本次实际部署回执；每次实验只启动一次。')
         check_game(run)
         check(digest(read_json(safe(run.report))) == state['report_digest'], '报告已变化。')
         check(not probe or state.get('scene_probe'), '含探针动作的场景需要 lab-diagnostic。')
+        lab_preview.check_binding(state, data, args.focus)
         if state.get('scene_probe'):
             check(args.role == 'solo', '诊断观察器只能在单机副本使用。')
             lab_probe.audit(run)

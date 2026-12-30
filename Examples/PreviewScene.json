@@ -1,0 +1,18 @@
+{
+  "capture": "preview",
+  "mesh": "/Game/Critters/LootBug/SK_LootBug",
+  "animation": "/Game/Critters/LootBug/ANIM_LootBug_Walk_A",
+  "rotation": -90,
+  "materials": [
+    {"slot": 0, "material": "/Game/Critters/LootBug/M_LootBug_Body_Gold"}
+  ],
+  "curves": [],
+  "bones": ["LootBug_Head"],
+  "video": {"fps": 15, "crf": 18},
+  "views": [
+    {"name": "Front", "mode": "loop", "rate": 1, "yaw": 0, "pitch": 6, "distance": 230, "fov": 32, "height": 30, "intensity": 10500},
+    {"name": "Side", "mode": "sample", "times": [0, 0.125, 0.25], "yaw": 90, "distance": 255},
+    {"name": "Back", "mode": "sample", "times": [0, 0.125, 0.25], "yaw": 180, "distance": 230},
+    {"name": "Bottom", "mode": "sample", "times": [0, 0.125, 0.25], "yaw": 0, "pitch": -90, "distance": 255, "intensity": 18000}
+  ]
+}

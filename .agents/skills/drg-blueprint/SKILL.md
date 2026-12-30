@@ -9,6 +9,8 @@ description: 用 UE4 编辑器 C++、Commandlet、K2 Flow 生成 DRG 蓝图，�
 
 先读[蓝图生成手册](../../../docs/guides/蓝图生成.md)，再读 `Plugins/DRGModkit/Source/DRGModkitEditor/Private/` 下的 `Common/DRGGraph.h` 和 `Blueprint/DRGStarterCommandlet.cpp`。只查需要的接口，不读完整 SDK。
 
+外观需求**先决定要不要运行时图**。只换轮廓、颜色或表面效果先查现有 Mesh 和材质槽；表情随固定动作变化，先核原组件实际播放的 AnimSequence，尝试同名 Morph Target + 序列浮点曲线，验证骨架、LOD、动作混合及循环复位。不要为播放既有动作默认新建 `InitCave`、`InitSpacerig`、Tick 或 AnimBP。只有需读取动态状态、处理输入或跨对象协调且既有资产驱动不能满足时，说明原因和新增依赖，再选择入口。按[外观包风险复核](../../../docs/guides/打包.md#外观包风险复核)检查最终 PAK；视觉意图不代表平台分级。
+
 本机数值或委托次数优先用[运行时观测](../../../docs/guides/蓝图生成.md#运行时观测)。例如 `./modkit.cmd new-watch MyHealth /Script/FSD.HealthComponentBase GetHealth --event OnHealthChanged` 后 `build MyHealth`、`watch-preview MyHealth`。需要瞬时读数和参数时加 `--capture`，用 `event-read MyHealth 存档路径` 读取[逐事件记录](../../../docs/guides/蓝图生成.md#逐事件采集)。SDK 夹具不能证明零售对象存在或数值正确。未支持的参数、多对象关联或写入行为再用自定义图。
 
 1. `./modkit.cmd sdk GetLocalCameraLocation`，换成目标符号。回头核实 `Source/FSD/Public` 或 `Source/FSDEngine/Public` 中的参数、返回值、Blueprint 标记、委托和父类。`/Script/FSD.X` 是类，`/Game/A/B.B` 是对象，`/Game/A/B.B_C` 是生成类。不要给 `Private` 的空桩补逻辑企图改变玩家游戏。

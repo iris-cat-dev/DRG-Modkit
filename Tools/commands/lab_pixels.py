@@ -52,6 +52,11 @@ def image(path):
     return width, height, _decode(width, height, color, packed), hashlib.sha256(data).hexdigest()
 
 
+def has_contrast(rgb):
+    # A uniform backdrop can have three different channel values.
+    return rgb.count(rgb[:3]) * 3 != len(rgb)
+
+
 def render_target(path, pixels):
     # UE 4.27 FImageUtils serializes GetAllocatedSize(), not Num(). Never pass the
     # unused allocator tail on to the video encoder or include it in evidence.

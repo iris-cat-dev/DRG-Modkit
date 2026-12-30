@@ -1,0 +1,13 @@
+{
+  "source": "/Game/QAExpressions/Body",
+  "target": "/Game/QAExpressions/Expressive",
+  "skeleton": "/Game/QAExpressions/Rig",
+  "mesh": "/Game/QAExpressions/Model",
+  "duration": 2.0,
+  "minNeutral": 0.55,
+  "expressions": [
+    {"name": "Lift", "start": 0.2, "duration": 0.2, "fade": 0.08},
+    {"name": "Pinch", "start": 0.8, "duration": 0.4, "fade": 0.1},
+    {"name": "Lift", "start": 1.5, "duration": 0.2, "fade": 0.1}
+  ]
+}

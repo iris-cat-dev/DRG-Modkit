@@ -38,14 +38,16 @@ Set-Location ../DRG-Projects/RescueNote
 | 输入 | 在工程根目录用 PowerShell 运行 | 结果 |
 |---|---|---|
 | 长期维护独立 Mod | `./modkit.cmd project-new MyMod --empty` | 新建轻量空工程。业务源码用 `export`，含 SDK 的独立包用 `export --standalone`，公共模板用 `handoff` |
+| 旧 UE 工程和原始素材 | `legacy-import ID --content 旧Content --pak 旧.pak --raw 原始素材` | [按旧包清点和去重](docs/getting-started/快速开始.md)，默认预览，不从 Cook 文件反造源码 |
+| 外观替换与表情 | `art-check 模型.blend`、`expressions ID --config 配置.json`、`cosmetic-check ID --previous 旧.pak` | [Blender 体检](docs/reference/资产分析.md)、[写入表情曲线](docs/reference/编辑器分析.md)和[成品风险对照](docs/guides/打包.md)，不预测官方评级 |
 | 用户界面 | `./modkit.cmd new-hud MyPanel --style native` | [原生 HUD 或独立层](docs/tutorials/HUD与结算.md)，`hud-check` 与 `hud-preview` 检查重载和布局 |
 | 结算与统计 | `./modkit.cmd events 救援`、`./modkit.cmd build MissionStats`、`./modkit.cmd report-preview MissionStats` | [事件索引](docs/reference/游戏事件索引.md)与[逐人结算报表](docs/tutorials/HUD与结算.md#6-生成逐人结算报表)，可创建浮层或原生卡增行 |
 | 自定义设置及译文 | `new ID --modhub --settings fields.json`、`locale-import Texts strings.csv` | [设置页和偏好](docs/guides/ModHub.md)与[多语言配方](docs/tutorials/多语言.md) |
 | 多事件与换图 | `new-trace`、`trace-report`、`lifecycle-check` | [多来源时间线](docs/tutorials/技能与多人.md)与[退场检查](docs/reference/编辑器分析.md)，不是实机结论 |
 | 动作、装备与特效 | `anim-inspect`、`anim-retarget`、`new-presentation ID --config Examples/Presentation.json` | [一份配方](docs/guides/打包.md#表现配方)生成双视角外观、第三人称动作、终端、剪影、材质、声音和粒子。示例只给配置，自备有权使用的素材 |
-| 场景录像与视觉回归 | `lab-scene-check`、`lab-launch --scenario`、`lab-play`、`lab-compare` | [隔离录像、动作预览和像素对照](docs/reference/MintCat-CLI.md#场景录像与视觉回归)，诊断模式不计入业务验收 |
+| 场景录像与视觉回归 | `preview ID --help`、`lab-scene-check`、`lab-launch --scenario`、`lab-play`、`lab-compare` | [隔离录像、骨骼和曲线预览、像素对照](docs/reference/MintCat-CLI.md#场景录像与视觉回归)，诊断模式不计入业务验收 |
 | 业务验证 | `acceptance-plan`、`acceptance-verify`、`lab-create`、`acceptance-collect` | [分层验收与自定义验证器](docs/reference/自动化测试.md)和 [MintCat 隔离场次](docs/reference/MintCat-CLI.md) |
-| 版本维护 | `mod-history`、`pak-diff`、`release-prepare`、`release-check` | [历史对照](docs/reference/资产分析.md)与[本地发布、备份和恢复](docs/guides/打包.md)，不自动上传 |
+| 版本维护 | `mod-history`、`pak-diff`、`release-prepare`、`release-check`、`release-receipt` | [历史对照](docs/reference/资产分析.md)、[本地发布与恢复](docs/guides/打包.md)及 [mod.io 原条目更新与回读](.agents/skills/drg-publish/SKILL.md)，命令不自动上传 |
 | [Examples/Mods/HelloMiner.json](Examples/Mods/HelloMiner.json) | `./modkit.cmd build HelloMiner` | 普通空间站问候，见[蓝图生成](docs/guides/蓝图生成.md) |
 | [Examples/Mods/HubMiner.json](Examples/Mods/HubMiner.json) | `./modkit.cmd build HubMiner` | 带可选[社区 Mod Hub 设置页](docs/guides/ModHub.md)的问候。宿主另装，无宿主按默认值运行；试玩前先停用 HelloMiner |
 | 已 Cook 的本地资产 | `./modkit.cmd patch-fields /Game/WeaponsNTools/SupplyPod/ITM_SupplyDrop` | [改数值](docs/guides/打包.md#修改已-cook-的数值)或[换硬引用](docs/guides/打包.md#替换原版资产硬引用)，固定源指纹，重打并回读 |

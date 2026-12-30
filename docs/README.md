@@ -11,14 +11,16 @@
 | 任务 | 命令示例 | 手册 |
 |---|---|---|
 | 创建、迁移或交接独立工程 | `project-new ID --empty`、`project-list`、`project-migrate ID --root 新目录`、`project-upgrade ID`、`project-doctor ID --frozen`、`export [ID] [--standalone]` | [轻量工程与作者源码](getting-started/快速开始.md#按-mod-建独立工程) |
+| 清点非 Modkit 的旧工程与原始素材 | `legacy-import ID --content 旧Content --pak 旧.pak --raw 素材目录` | [迁移到新目录](getting-started/快速开始.md)，默认不落盘 |
+| 外观 Mod 的制作和发布风险 | `art-check 模型.blend --texture 普通.png --texture 变体.png` → `expressions ID --config 配置.json` → `build ID` → `cosmetic-check ID --previous 旧.pak` | [美术体检](reference/资产分析.md) · [表情曲线](reference/编辑器分析.md) · [成品风险](guides/打包.md) |
 | 研究 mod.io 历史版本和资产变化 | `mod-history files.json --search 关键词`、`pak-diff old.pak new.pak --details` | [版本对照](reference/资产分析.md) |
 | 检查换图退场及业务证据 | `lifecycle-check ID --strict`、`acceptance-plan`、`acceptance-collect`、`acceptance-report` | [退场静态检查](reference/编辑器分析.md)与[业务验收](reference/自动化测试.md) |
 | 查事件、统计口径与任务报表 | `events 救援`、`new-report MyReport`、`build MissionStats`、`report-check MissionStats`、`report-preview MissionStats` | [游戏事件索引](reference/游戏事件索引.md) · [结算模板](tutorials/HUD与结算.md#6-生成逐人结算报表) |
 | 编排隔离实机与清理 | `lab-create` → `lab-deploy` → `lab-launch` → `lab-capture` → `lab-report` → `lab-clean` | [实验副本、授权和回收](reference/MintCat-CLI.md) |
-| 录制与对照场景 | `lab-scene-check`、`lab-launch ID Run --scenario 场景.json`、`lab-play`、`lab-compare` | [观察器、动作预览与视觉回归](reference/MintCat-CLI.md#场景录像与视觉回归) |
+| 录制与对照场景 | `preview ID --help`、`lab-scene-check`、`lab-launch ID Run --scenario 场景.json`、`lab-play`、`lab-compare` | [观察器、动作预览与视觉回归](reference/MintCat-CLI.md#场景录像与视觉回归) · [预览场景示例](../Examples/PreviewScene.json) |
 | 生成原生面板、参数设置和语言包 | `new-hud`、`new ID --modhub --settings fields.json`、`locale-import` / `locale-export` / `locale-check` | [HUD](tutorials/HUD与结算.md) · [设置](guides/ModHub.md) · [语言](tutorials/多语言.md) |
 | 同场多个委托的发生顺序与间隔 | `new-trace`、`trace-read`、`trace-report`、`trace-compare` | [采集和关联](tutorials/技能与多人.md) |
-| 版本准备、mod.io 预检和恢复发布物 | `release-prepare`、`release-check`、`release-archive`、`release-rollback` | [发布流程](guides/打包.md) |
+| 版本准备、mod.io 更新与回下载核验 | `release-prepare`、`release-check`、`release-archive`、`release-receipt`、`release-rollback` | [本地发布流程](guides/打包.md) · [原条目、授权与公开回读](../.agents/skills/drg-publish/SKILL.md) |
 | 生成问候、编写自己的蓝图逻辑 | `generate HelloMiner`、`compile`、`run 自有命令名 -nullrhi` | [蓝图生成、Flow 与 Commandlet](guides/蓝图生成.md) |
 | 做可选的社区 H 菜单设置页 | `build HubMiner`、`hub-preview HubMiner`、`hub-check --pak "本地整合包路径"` | [Mod Hub 接入、版本与存档](guides/ModHub.md) |
 | 从生成切换到手改，检查依赖、Cook、核包 | `refs HelloMiner`、`pack HelloMiner`、`verify HelloMiner` | [打包清单与排错](guides/打包.md) |

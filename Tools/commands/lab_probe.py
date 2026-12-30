@@ -2,7 +2,8 @@
 import os
 from pathlib import Path
 
-from commands.lab_files import EXE, STOCK, check, fingerprint, safe
+from commands import lab_preview
+from commands.lab_files import EXE, STOCK, check, digest, fingerprint, safe
 from core.mod import ENTRIES, Mod
 
 BIN = EXE.rsplit('/', 1)[0] + '/'
@@ -38,12 +39,20 @@ def audit(run):
     return expected
 
 
+def distribution(directory):
+    root = safe(Path(os.path.abspath(directory)))
+    files = (root / 'dwmapi.dll', root / 'ue4ss/UE4SS.dll')
+    check(all(safe(p).is_file() and p.stat().st_size for p in files),
+          '请选择包含 dwmapi.dll 与 ue4ss/UE4SS.dll 的本地 UE4SS 发行目录。')
+    return files
+
+
 def install(run, args):
     state = run.state
     check(os.name == 'nt' and not state.get('requests') and not state.get('mint') and
           not state.get('apply_pending') and not state['deployed'] and not state['pid'],
           'UE4SS 诊断只接受尚未部署或申请过安装的独立 Windows 场次。')
-    root = safe(Path(os.path.abspath(args.ue4ss)))
+    binaries = distribution(args.ue4ss)
     mod = Mod(state['mod'])
     check(fingerprint(mod.path)['sha256'] == state['owned']['Input/' + mod.path.name]['sha256'], '登记后配方已变化。')
     maps = {'InitCave': 'LVL_Procedural', 'InitSpacerig': 'LVL_SpaceRig'}
@@ -55,10 +64,11 @@ def install(run, args):
     script = script.replace('@ENTRIES@', ', '.join("{}='{}'".format(k, v) for k, v in entries.items()))
     motion = '/Game/{}/A_Motion.A_Motion'.format(mod.name) if mod.name + '/A_Motion' in mod.release else ''
     script = script.replace('@MOTION@', motion)
+    preview = getattr(args, 'preview', None)
+    script = script.replace('@PREVIEW@', lab_preview.settings(preview) if preview else 'nil')
     script = script.replace('@USER@', user.replace("'", "\\'"))
     names = destinations(mod.name)
-    sources = (run.input, root / 'dwmapi.dll', root / 'ue4ss/UE4SS.dll')
-    check(all(safe(p).is_file() and p.stat().st_size for p in sources), '请选择包含 dwmapi.dll 与 ue4ss/UE4SS.dll 的本地 UE4SS 发行目录。')
+    sources = (run.input, *binaries)
     check(all(not run.owned('Game/' + name).exists() for name in names), '诊断部署目标已被占用。')
     for name, source in zip(names, sources):
         run.copy(source, 'Game/' + name)
@@ -73,6 +83,8 @@ def install(run, args):
     check(deployed[names[0]] == state['pak_sha256'], '诊断副本 PAK 与登记不符。')
     state.update(scene_probe=True, deployed=True, deployed_files=deployed,
                  receipt=dict(kind='diagnostic', files=deployed, entries=entries))
+    if preview:
+        state['receipt']['preview_sha256'] = digest(preview)
     print('仅供单机诊断：不使用 MintCat，不计作 L4–L6 正式验收。')
 
 
